@@ -65,3 +65,12 @@ Ejecuta lint, TypeScript, pruebas y build. El flujo de CI repite estas validacio
 ## Estado del alcance
 
 La base, autenticación, RBAC, catálogo, stock inicial/Kardex, importación, caja, POS, ventas, pagos y fiados están conectados a PostgreSQL. Los módulos avanzados restantes deben ampliarse sobre los modelos existentes antes de considerar cumplido el alcance total de las 16 fases: CRUD administrativo completo, compras transaccionales, abonos, devoluciones/anulaciones, tickets, exportaciones, reportes avanzados, Cloudinary en formularios y cobertura integral de pruebas.
+
+
+## Recorrido de demostración
+
+1. Importa un catálogo de ejemplo desde Excel o CSV y revisa el mapeo antes de confirmar.
+2. Registra una venta con el rol de cajero y comprueba su efecto en caja y en el Kardex.
+3. Prueba una venta fiada por separado y revisa cómo queda registrada en la cuenta del cliente y en auditoría.
+
+Usa una base de datos de desarrollo y productos ficticios para la demostración.
