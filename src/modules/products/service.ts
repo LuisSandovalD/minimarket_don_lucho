@@ -1,24 +1,48 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { transact } from "@/lib/transaction";
 import { audit } from "@/lib/audit";
 import { AppError } from "@/lib/errors";
 import { nextSequence } from "@/lib/sequence";
 import { productSchema } from "./schemas";
 
+export async function generateProductCodes(tx: Prisma.TransactionClient, manufacturerBarcode?: string) {
+  const settings = await tx.businessSettings.findUnique({ where: { id: "singleton" } });
+  for (;;) {
+    const sku = await nextSequence(tx, "sku", settings?.skuPrefix ?? "DL");
+    const occupied = await tx.product.findFirst({
+      where: { OR: [{ sku }, { qrCode: sku }, { barcodes: { some: { code: sku } } }] },
+      select: { id: true }
+    });
+    if (occupied) continue;
+
+    const externalCode = manufacturerBarcode && manufacturerBarcode !== sku ? manufacturerBarcode : null;
+    const barcodes = [{ code: sku, type: "CODE128", primary: !externalCode }];
+    if (externalCode) barcodes.push({ code: externalCode, type: "CUSTOM", primary: true });
+    return { sku, qrCode: sku, barcodes: { create: barcodes } };
+  }
+}
+
 export async function createProduct(raw: unknown, userId: string) {
   const input = productSchema.parse(raw);
-  return db.$transaction(async tx => {
-    const settings = await tx.businessSettings.upsert({ where: { id: "singleton" }, create: {}, update: {} });
-    const sku = input.sku || await nextSequence(tx, "sku", settings.skuPrefix);
-    const duplicate = await tx.product.findFirst({
-      where: { OR: [{ sku }, ...(input.barcode ? [{ barcodes: { some: { code: input.barcode } } }] : [])] }
-    });
-    if (duplicate) throw new AppError("DUPLICATE_PRODUCT_CODE", "El SKU o código de barras ya está registrado.", 409);
-    const stock = new Prisma.Decimal(input.stock); const product = await tx.product.create({ data: { sku, qrCode: sku, name: input.name, shortName: input.shortName || null, description: input.description || null, categoryId: input.categoryId || null, brandId: input.brandId || null, unitOfMeasureId: input.unitOfMeasureId, saleType: input.saleType, purchasePrice: input.purchasePrice, lastCost: input.purchasePrice, averageCost: input.purchasePrice, salePrice: input.salePrice, wholesalePrice: input.wholesalePrice || null, stock, minimumStock: input.minimumStock, allowsDecimals: input.allowsDecimals, allowsDiscount: input.allowsDiscount, allowsNegativeStock: input.allowsNegativeStock, tracksExpiration: input.tracksExpiration, barcodes: input.barcode ? { create: { code: input.barcode, type: "CUSTOM", primary: true } } : undefined } });
+  return transact(async tx => {
+    const codes = await generateProductCodes(tx);
+    const stock = new Prisma.Decimal(input.stock);
+    const product = await tx.product.create({ data: {
+      ...input,
+      ...codes,
+      stock,
+      shortName: input.shortName || null,
+      description: input.description || null,
+      categoryId: input.categoryId || null,
+      brandId: input.brandId || null,
+      lastCost: input.purchasePrice,
+      averageCost: input.purchasePrice
+    } });
     if (!stock.isZero()) await tx.inventoryMovement.create({ data: { productId: product.id, previousStock: 0, quantity: stock, resultingStock: stock, unitCost: product.averageCost, type: "INITIAL_STOCK", referenceType: "PRODUCT", referenceId: product.id, userId } });
     await audit({ userId, action: "CREATE", module: "products", resource: "Product", resourceId: product.id, after: product }, tx);
     return product;
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  });
 }
 
 export async function updateProductPrice(productId: string, newPrice: string, reason: string, userId: string) {
