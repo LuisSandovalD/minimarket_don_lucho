@@ -44,7 +44,7 @@ El seed es idempotente y crea permisos, roles Administrador/Cajero/Almacén/Supe
 5. Elija omitir o actualizar duplicados.
 6. Confirme.
 
-Los códigos se tratan como texto para conservar ceros iniciales. Cada alta con stock genera `InventoryMovement`; los cambios de precio generan historial y auditoría. El límite actual es de 5000 filas y el tamaño se configura con `MAX_UPLOAD_MB`.
+El sistema genera el SKU, el QR y el código de barras interno al registrar cada producto. Puedes importar un código de barras del fabricante si ya figura en tu archivo. El SKU de un archivo anterior sirve para identificar productos existentes. Para inventario y ventas puedes usar el nombre exacto del producto o un código del catálogo. Los códigos se tratan como texto para conservar ceros iniciales. Cada alta con stock genera `InventoryMovement`; los cambios de precio generan historial y auditoría. El límite actual es de 5000 filas y el tamaño se configura con `MAX_UPLOAD_MB`.
 
 ## Roles y permisos
 
