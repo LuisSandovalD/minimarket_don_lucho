@@ -4,7 +4,7 @@ import { money } from "@/lib/utils";
 import { DashboardTrend } from "@/components/dashboard-charts";
 import { DashboardPeriodFilter } from "@/components/dashboard-period-filter";
 import { HorizontalBarChart } from "@/components/charts/horizontal-bar-chart";
-import { Card, CardContent } from "@/components/ui/card";
+import { DashboardMetrics } from "@/components/dashboard-metrics";
 import { dashboardVisibility, loadDashboard } from "@/modules/dashboard/data";
 import { dashboardPeriod, periodLabel, type DashboardSearch } from "@/modules/dashboard/period";
 
@@ -18,7 +18,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const showPeriod = access.sales || access.expenses;
   const stats = [
     ...(access.sales ? [
-      { label: "Ventas netas", value: money(data.sales.toString()), icon: CircleDollarSign, caption: "Después de devoluciones" },
+      { label: "Ventas netas", value: money(data.sales.toString()), icon: CircleDollarSign, caption: "Después de devoluciones", primary: true },
       { label: "Operaciones", value: data.operations.toLocaleString("es-PE"), icon: ShoppingCart, caption: "Ventas vigentes del período" },
       { label: "Ticket promedio", value: money(data.average.toString()), icon: ReceiptText, caption: "Venta neta por operación" }
     ] : []),
@@ -39,30 +39,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ] : [])
   ];
 
-  function renderStats(cards: typeof stats) {
-    return cards.map(({ label, value, icon: Icon, caption }) => (
-      <Card key={label} className="shadow-sm">
-        <CardContent className="flex items-start justify-between gap-3 px-5">
-          <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">{label}</p>
-            <p className="mt-2 break-words text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{caption}</p>
-          </div>
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
-            <Icon className="size-5" aria-hidden="true" />
-          </div>
-        </CardContent>
-      </Card>
-    ));
-  }
-
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="min-w-0 space-y-8 lg:space-y-10">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
           {period.canSelectDates ? "Resumen del negocio" : "Resumen operativo"}
         </h1>
-        <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+        <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
           <CalendarDays aria-hidden="true" className="size-4" />
           {period.canSelectDates ? periodLabel(period.from, period.to) : `Hoy · ${periodLabel(period.today, period.today)}`}
         </p>
@@ -75,15 +58,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {showPeriod && (
         <>
-          <section aria-label="Indicadores del período" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-            {renderStats(stats)}
+          <section aria-labelledby="dashboard-period-metrics" className="space-y-4 lg:space-y-5">
+            <h2 id="dashboard-period-metrics" className="text-lg leading-tight font-semibold">Indicadores del período</h2>
+            <DashboardMetrics metrics={stats} />
           </section>
           <DashboardTrend points={data.trend} granularity={period.granularity} showSales={access.sales} showExpenses={access.expenses} />
         </>
       )}
 
       {access.sales && (
-        <section aria-label="Detalle de ventas del período" className="grid gap-5 lg:grid-cols-2">
+        <section aria-label="Detalle de ventas del período" className="grid gap-6 lg:grid-cols-2 lg:gap-8">
           <HorizontalBarChart title="Productos con mayores ventas" description="Los seis productos con mayor importe vendido, después de descuentos y devoluciones."
             empty="Sin ventas de productos en este período." rows={data.products} />
           <HorizontalBarChart title="Métodos de pago" description="Importes registrados en las ventas vigentes antes de devoluciones. Incluye fiados."
@@ -92,9 +76,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       )}
 
       {current.length > 0 && (
-        <section aria-labelledby="dashboard-current" className="space-y-3">
-          <h2 id="dashboard-current" className="text-lg font-semibold">Situación actual</h2>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{renderStats(current)}</div>
+        <section aria-labelledby="dashboard-current" className="space-y-5 lg:space-y-6">
+          <h2 id="dashboard-current" className="text-lg leading-tight font-semibold">Situación actual</h2>
+          <DashboardMetrics metrics={current} />
           {access.inventory && <HorizontalBarChart title="Categorías con más productos por reponer"
             description="Las seis categorías con más productos en su stock mínimo o por debajo."
             empty="No hay productos en stock bajo." rows={data.stock} color="bg-chart-5" />}
