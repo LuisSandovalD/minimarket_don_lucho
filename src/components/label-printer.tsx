@@ -35,6 +35,7 @@ export function LabelPrinter() {
   const [mode, setMode] = useState<LabelRequest["mode"]>("both");
   const [perPage, setPerPage] = useState<LabelRequest["perPage"]>(24);
   const [printing, setPrinting] = useState(false);
+  const [selectingAll, setSelectingAll] = useState(false);
 
   const query = search.trim();
   useEffect(() => {
@@ -83,9 +84,30 @@ export function LabelPrinter() {
     });
   }
 
+  async function selectAllPages() {
+    if (selectingAll || loading || page.isPlaceholderData || !page.data?.total) return;
+    setSelectingAll(true);
+    try {
+      const params = new URLSearchParams({ q: catalog.q, all: "1" });
+      const response = await fetch(`/api/products/search?${params}`);
+      if (!response.ok) throw new Error("No se pudieron seleccionar todos los productos.");
+      const { data }: { data: ProductRow[] } = await response.json();
+      setSelected(current => {
+        const next = { ...current };
+        for (const product of data) next[product.id] ??= { product, copies: 1 };
+        return next;
+      });
+      toast.success(`${formatCount.format(data.length)} productos del catálogo incluidos en la selección.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudieron seleccionar todos los productos.");
+    } finally {
+      setSelectingAll(false);
+    }
+  }
+
   async function selectCode(raw: string) {
     const code = raw.trim();
-    if (!code || scanning) return;
+    if (!code || scanning || selectingAll) return;
     setScanning(true);
     try {
       const params = new URLSearchParams({ q: code, exact: "1" });
@@ -110,7 +132,7 @@ export function LabelPrinter() {
   }
 
   async function downloadPdf() {
-    if (!count || overLimit || printing) return;
+    if (!count || overLimit || printing || selectingAll) return;
     setPrinting(true);
     try {
       const products = selection.map(item => ({ id: item.product.id, copies: item.copies }));
@@ -145,10 +167,10 @@ export function LabelPrinter() {
             <CardTitle>Productos</CardTitle>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant={showSelected ? "secondary" : "outline"} size="sm"
-                aria-pressed={showSelected} onClick={() => setShowSelected(value => !value)}>Ver selección</Button>
+                disabled={selectingAll} aria-pressed={showSelected} onClick={() => setShowSelected(value => !value)}>Ver selección</Button>
               <Dialog>
                 <DialogTrigger asChild>
-                  <Button type="button" variant="outline" size="sm"><Camera aria-hidden="true" /> Escanear</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={selectingAll}><Camera aria-hidden="true" /> Escanear</Button>
                 </DialogTrigger>
                 <DialogContent showCloseButton={false} className="max-h-[85dvh] overflow-y-auto">
                   <DialogHeader>
@@ -157,7 +179,7 @@ export function LabelPrinter() {
                   </DialogHeader>
                   <form className="flex gap-2" onSubmit={event => { event.preventDefault(); void selectCode(manualCode); }}>
                     <Input aria-label="Código del producto" value={manualCode} onChange={event => setManualCode(event.target.value)} placeholder="SKU o código de barras" />
-                    <Button type="submit" disabled={!manualCode.trim() || scanning}>Agregar</Button>
+                    <Button type="submit" disabled={!manualCode.trim() || scanning || selectingAll}>Agregar</Button>
                   </form>
                   <CameraScanner onScan={code => { void selectCode(code); }} />
                   <DialogClose asChild><Button type="button" variant="ghost" className="justify-self-end">Cerrar</Button></DialogClose>
@@ -177,16 +199,23 @@ export function LabelPrinter() {
             <>
               <div className="relative">
                 <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input type="search" value={search} onChange={event => setSearch(event.target.value)} aria-label="Buscar productos"
+                <Input type="search" disabled={selectingAll} value={search} onChange={event => setSearch(event.target.value)} aria-label="Buscar productos"
                   placeholder="Buscar por nombre, SKU o código" className="h-10 pl-9" />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-muted-foreground" role="status">
                   {loading ? "Cargando productos…" : page.data ? `${formatCount.format(page.data.total)} ${page.data.total === 1 ? "producto" : "productos"}` : null}
                 </p>
-                {catalogRows.length > 0 && <Button type="button" variant="ghost" size="sm" disabled={page.isPlaceholderData} onClick={togglePage}>
-                  {allOnPage ? "Quitar selección de esta página" : "Seleccionar esta página"}
-                </Button>}
+                {catalogRows.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" disabled={page.isPlaceholderData || selectingAll} onClick={togglePage}>
+                      {allOnPage ? "Quitar selección de esta página" : "Seleccionar esta página"}
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" disabled={page.isPlaceholderData || selectingAll || scanning || printing} onClick={() => void selectAllPages()}>
+                      {selectingAll ? "Seleccionando productos…" : "Seleccionar todo de todas las páginas"}
+                    </Button>
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -198,13 +227,13 @@ export function LabelPrinter() {
                 const checkboxId = `label-product-${product.id}`;
                 return (
                   <li key={product.id} className="flex min-w-0 items-center gap-3 px-3 py-3 hover:bg-muted/45 sm:px-4">
-                    <Checkbox id={checkboxId} checked={!!current} disabled={!showSelected && page.isPlaceholderData} onCheckedChange={() => toggle(product)} />
+                    <Checkbox id={checkboxId} checked={!!current} disabled={selectingAll || (!showSelected && page.isPlaceholderData)} onCheckedChange={() => toggle(product)} />
                     <label htmlFor={checkboxId} className="min-w-0 flex-1 cursor-pointer space-y-1">
                       <span className="block text-sm leading-snug font-medium wrap-anywhere">{product.name}</span>
                       <span className="block text-xs text-muted-foreground">{product.sku} · {money(product.price)}</span>
                     </label>
                     {current && <Input type="number" min={1} max={MAX_LABEL_COPIES}
-                      aria-label={`Copias de ${product.name}`} value={current.copies}
+                      aria-label={`Copias de ${product.name}`} disabled={selectingAll} value={current.copies}
                       className="w-16 shrink-0 px-2 text-center tabular-nums sm:w-20"
                       onChange={event => {
                         const next = Math.min(MAX_LABEL_COPIES, Math.max(1, Math.trunc(Number(event.target.value)) || 1));
@@ -227,10 +256,10 @@ export function LabelPrinter() {
 
           {!showSelected && !loading && page.data && page.data.totalPages > 1 && (
             <nav aria-label="Páginas del catálogo" className="flex flex-wrap items-center justify-between gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={page.isPlaceholderData || page.data.page <= 1}
+              <Button type="button" variant="outline" size="sm" disabled={selectingAll || page.isPlaceholderData || page.data.page <= 1}
                 onClick={() => setCatalog({ q: catalog.q, page: (page.data?.page ?? 1) - 1 })}><ChevronLeft aria-hidden="true" /> Anterior</Button>
               <span className="text-sm text-muted-foreground tabular-nums">Página {page.data.page} de {page.data.totalPages}</span>
-              <Button type="button" variant="outline" size="sm" disabled={page.isPlaceholderData || page.data.page >= page.data.totalPages}
+              <Button type="button" variant="outline" size="sm" disabled={selectingAll || page.isPlaceholderData || page.data.page >= page.data.totalPages}
                 onClick={() => setCatalog({ q: catalog.q, page: (page.data?.page ?? 1) + 1 })}>Siguiente <ChevronRight aria-hidden="true" /></Button>
             </nav>
           )}
@@ -269,7 +298,7 @@ export function LabelPrinter() {
           {overLimit && <p className="text-sm text-muted-foreground" role="alert">
             Divide la selección en tandas de hasta {formatCount.format(MAX_LABEL_PRODUCTS)} productos y {formatCount.format(MAX_LABELS_PER_PDF)} etiquetas.
           </p>}
-          <Button type="button" className="w-full" disabled={!count || overLimit || printing} onClick={() => void downloadPdf()}>
+          <Button type="button" className="w-full" disabled={!count || overLimit || printing || selectingAll} onClick={() => void downloadPdf()}>
             <FileDown aria-hidden="true" /> {printing ? "Generando PDF…" : "Descargar PDF"}
           </Button>
         </CardContent>

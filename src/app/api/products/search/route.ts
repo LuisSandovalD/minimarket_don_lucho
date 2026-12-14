@@ -37,6 +37,20 @@ export async function GET(request: Request) {
     { sku: { contains: q, mode: "insensitive" } }, { barcodes: { some: { code: { contains: q } } } }
   ];
 
+  // Label selection uses the same filters as the paginated catalog, without its page limit.
+  if (url.searchParams.get("all") === "1") {
+    if (!user.permissions.includes("products.view")) {
+      return NextResponse.json({ message: "No tienes permiso para consultar el catálogo completo." }, { status: 403 });
+    }
+    const where = { ...searchable, ...(q ? { OR: [...exactFilters, ...textFilters] } : {}) };
+    const products = await db.product.findMany({
+      where, orderBy, select: { id: true, sku: true, name: true, salePrice: true }
+    });
+    return NextResponse.json({ data: products.map(p => ({
+      id: p.id, sku: p.sku, name: p.name, price: p.salePrice.toString()
+    })) }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   // The catalog can page through all matches. Checkout callers still receive exact matches first.
   if (url.searchParams.has("page")) {
     const requested = Number(url.searchParams.get("page"));
