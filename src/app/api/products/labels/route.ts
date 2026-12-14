@@ -5,7 +5,9 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 
-type Mode = "qr" | "barcode" | "both";
+import { apiError, checkOrigin } from "@/lib/http";
+import { AppError } from "@/lib/errors";
+import { LABEL_LAYOUTS, LABEL_PDF_FILENAME, MAX_LABEL_COPIES, MAX_LABELS_PER_PDF, labelRequestSchema, type LabelRequest } from "@/modules/products/labels";
 type LabelItem = { name: string; price: string; sku: string; code: string };
 
 function fitText(text: string, font: PDFFont, size: number, maxWidth: number) {
@@ -17,31 +19,54 @@ function fitText(text: string, font: PDFFont, size: number, maxWidth: number) {
 }
 
 export async function GET(request: Request) {
-  await requirePermission("products.view");
-  const params = new URL(request.url).searchParams;
-  const mode: Mode = params.get("mode") === "qr" ? "qr" : params.get("mode") === "barcode" ? "barcode" : "both";
-  const perPage = [12, 24, 40].includes(Number(params.get("perPage"))) ? Number(params.get("perPage")) : 24;
-  const ids = (params.get("ids") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 500);
-  if (!ids.length) return NextResponse.json({ success: false, message: "Selecciona productos." }, { status: 400 });
+  try {
+    await requirePermission("products.view");
+    const params = new URL(request.url).searchParams;
+    const mode = params.get("mode") === "qr" ? "qr" : params.get("mode") === "barcode" ? "barcode" : "both";
+    const requestedLayout = Number(params.get("perPage"));
+    const perPage = LABEL_LAYOUTS.find(layout => layout === requestedLayout) ?? 24;
+    const ids = [...new Set((params.get("ids") ?? "").split(",").map(id => id.trim()).filter(Boolean))];
+    let copies: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = JSON.parse(params.get("copies") ?? "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) copies = parsed as Record<string, unknown>;
+    } catch { /* Use one copy per product if a legacy link contains invalid counts. */ }
+    const products = ids.map(id => ({
+      id, copies: Math.min(MAX_LABEL_COPIES, Math.max(1, Math.ceil(Number(copies[id]) || 1)))
+    }));
+    return await generatePdf(labelRequestSchema.parse({ mode, perPage, products }));
+  } catch (error) { return apiError(error); }
+}
 
-  let copies: Record<string, number> = {};
-  try { copies = JSON.parse(params.get("copies") ?? "{}"); } catch { copies = {}; }
+export async function POST(request: Request) {
+  try {
+    checkOrigin(request);
+    await requirePermission("products.view");
+    return await generatePdf(labelRequestSchema.parse(await request.json().catch(() => null)));
+  } catch (error) { return apiError(error); }
+}
 
-  const products = await db.product.findMany({ where: { id: { in: ids }, active: true }, include: { barcodes: true } });
-  const byId = new Map(products.map((p) => [p.id, p]));
-  const queue: LabelItem[] = [];
-
-  for (const id of ids) {
-    const p = byId.get(id);
-    if (!p) continue;
-    const amount = Math.min(200, Math.max(1, Number(copies[id]) || 1));
-    const code = p.barcodes.find((b) => b.primary)?.code ?? p.barcodes[0]?.code ?? p.sku;
-    for (let i = 0; i < amount; i++) queue.push({ name: p.name, price: p.salePrice.toString(), sku: p.sku, code });
+async function generatePdf({ mode, perPage, products: selected }: LabelRequest) {
+  const total = selected.reduce((sum, item) => sum + item.copies, 0);
+  if (total > MAX_LABELS_PER_PDF) {
+    throw new AppError("LABEL_LIMIT", `Puedes imprimir hasta ${MAX_LABELS_PER_PDF} etiquetas por PDF. Reduce las copias o divide la selección.`, 400);
   }
 
-  if (!queue.length) return NextResponse.json({ success: false, message: "Sin productos válidos." }, { status: 404 });
+  const products = await db.product.findMany({
+    where: { id: { in: selected.map(item => item.id) }, active: true, deletedAt: null },
+    include: { barcodes: { orderBy: { id: "asc" } } }
+  });
+  const byId = new Map(products.map(p => [p.id, p]));
+  const items: LabelItem[] = [];
 
-  const items = queue.slice(0, 2000);
+  for (const { id, copies } of selected) {
+    const product = byId.get(id);
+    if (!product) throw new AppError("LABEL_PRODUCT_MISSING", "Algún producto seleccionado ya no está disponible.", 409);
+    const code = product.barcodes.find(barcode => barcode.primary)?.code ?? product.barcodes[0]?.code ?? product.sku;
+    const item = { name: product.name, price: product.salePrice.toString(), sku: product.sku, code };
+    for (let i = 0; i < copies; i++) items.push(item);
+  }
+
   const cols = perPage === 12 ? 3 : perPage === 24 ? 4 : 5;
   const rows = perPage === 12 ? 4 : perPage === 24 ? 6 : 8;
   const doc = await PDFDocument.create();
@@ -152,5 +177,5 @@ export async function GET(request: Request) {
   }
 
   const bytes = await doc.save();
-  return new NextResponse(Buffer.from(bytes), { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="etiquetas_don_lucho.pdf"', "cache-control": "no-store" } });
+  return new NextResponse(Buffer.from(bytes), { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${LABEL_PDF_FILENAME}"`, "cache-control": "no-store" } });
 }
