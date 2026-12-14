@@ -31,7 +31,7 @@ export function DashboardPeriodFilter({ from, to, today, monthStart, mode, error
       <CardContent className="flex flex-col gap-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-end gap-4">
           <form action="/dashboard" method="get" aria-label="Seleccionar mes" className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
-            <div className="min-w-32 flex-1 space-y-2 sm:w-40 sm:flex-none">
+            <div className="min-w-32 flex-1 sm:w-40 sm:flex-none">
               <Label className="block" htmlFor="dashboard-month">Mes</Label>
               <Select name="mes" value={month} onValueChange={value => { if (value) setMonth(value) }} required>
                 <SelectTrigger id="dashboard-month" className="capitalize"><SelectValue>{months[Number(month) - 1].label}</SelectValue></SelectTrigger>

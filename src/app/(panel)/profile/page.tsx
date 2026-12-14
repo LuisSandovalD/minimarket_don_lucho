@@ -20,7 +20,7 @@ export default async function Page() {
   const ordered = [...sessions].sort((a, b) => Number(b.id === actor.sessionId) - Number(a.id === actor.sessionId));
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Perfil y seguridad</h1>
         <p className="text-sm text-muted-foreground">Administra tus datos personales, tu contraseña y los dispositivos conectados.</p>
@@ -37,7 +37,7 @@ export default async function Page() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl shadow-sm">
+        <Card className="rounded-2xl shadow-sm h-full">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base"><KeyRound className="size-5 text-muted-foreground" />Contraseña</CardTitle>
             <CardDescription>Al cambiarla, se cerrarán todas las sesiones activas de tu cuenta.</CardDescription>
