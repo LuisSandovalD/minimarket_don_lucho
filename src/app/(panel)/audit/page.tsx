@@ -6,9 +6,18 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Activity, Database, MonitorCog, ShieldCheck } from "lucide-react";
+import { Activity, Database, ShieldCheck } from "lucide-react";
+import { presentAuditEvent, type AuditTone } from "@/modules/audit/presentation";
 
 export const dynamic = "force-dynamic";
+
+const actionColors: Record<AuditTone, string> = {
+    success: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+    update: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200",
+    error: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
+    info: "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200",
+    warning: "bg-yellow-100 text-yellow-900 dark:bg-yellow-950 dark:text-yellow-200"
+};
 
 export default async function AuditPage() {
     await requirePermission("audit.view");
@@ -55,7 +64,7 @@ export default async function AuditPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow className="hover:bg-transparent">
-                                        <TableHead className="min-w-40 pl-6">Fecha</TableHead>
+                                        <TableHead className="min-w-44 pl-6">Fecha y hora (Lima)</TableHead>
                                         <TableHead className="min-w-52">Usuario</TableHead>
                                         <TableHead>Módulo</TableHead>
                                         <TableHead>Acción</TableHead>
@@ -65,57 +74,59 @@ export default async function AuditPage() {
                                 </TableHeader>
 
                                 <TableBody>
-                                    {rows.length ? rows.map(row => (
-                                        <TableRow key={row.id} className="border-0 hover:bg-muted/40">
-                                            <TableCell className="pl-6 text-sm text-muted-foreground">
-                                                {row.createdAt.toLocaleString("es-PE")}
-                                            </TableCell>
+                                    {rows.length ? rows.map(row => {
+                                        const event = presentAuditEvent(row);
+                                        return (
+                                            <TableRow key={row.id} className="border-0 hover:bg-muted/40">
+                                                <TableCell className="pl-6 text-sm text-muted-foreground">
+                                                    <time dateTime={row.createdAt.toISOString()}>{event.date}</time>
+                                                </TableCell>
 
-                                            <TableCell>
-                                                <div className="flex items-center gap-3">
-                                                    <Avatar className="size-8 shadow-sm">
-                                                        <AvatarFallback className="text-xs font-semibold">
-                                                            {initials(row.user?.name)}
-                                                        </AvatarFallback>
-                                                    </Avatar>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-3">
+                                                        <Avatar className="size-8 shadow-sm">
+                                                            <AvatarFallback className="text-xs font-semibold">
+                                                                {initials(row.user?.name)}
+                                                            </AvatarFallback>
+                                                        </Avatar>
 
-                                                    <div className="min-w-0">
-                                                        <p className="truncate text-sm font-medium">{row.user?.name || "Sistema"}</p>
-                                                        <p className="text-xs text-muted-foreground">{row.user ? "Usuario" : "Proceso interno"}</p>
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-
-                                            <TableCell>
-                                                <Badge variant="secondary" className="font-normal">
-                                                    {row.module}
-                                                </Badge>
-                                            </TableCell>
-
-                                            <TableCell>
-                                                <div className="flex items-center gap-2 text-sm">
-                                                    <MonitorCog className="size-4 text-muted-foreground" />
-                                                    {row.action}
-                                                </div>
-                                            </TableCell>
-
-                                            <TableCell>
-                                                <Tooltip>
-                                                    <TooltipTrigger asChild>
-                                                        <div className="flex max-w-72 cursor-default items-center gap-2">
-                                                            <Database className="size-4 shrink-0 text-muted-foreground" />
-                                                            <span className="truncate text-sm">{row.resource}</span>
+                                                        <div className="min-w-0">
+                                                            <p className="truncate text-sm font-medium">{row.user?.name || "Sistema"}</p>
+                                                            <p className="text-xs text-muted-foreground">{row.user ? "Usuario" : "Proceso interno"}</p>
                                                         </div>
-                                                    </TooltipTrigger>
-                                                    <TooltipContent>{row.resource}</TooltipContent>
-                                                </Tooltip>
-                                            </TableCell>
+                                                    </div>
+                                                </TableCell>
 
-                                            <TableCell className="pr-6 font-mono text-xs text-muted-foreground">
-                                                {row.ip || "—"}
-                                            </TableCell>
-                                        </TableRow>
-                                    )) : (
+                                                <TableCell>
+                                                    <Badge variant="secondary" className="font-normal">
+                                                        {event.module}
+                                                    </Badge>
+                                                </TableCell>
+
+                                                <TableCell>
+                                                    <Badge variant="secondary" className={`max-w-60 whitespace-normal font-medium ${actionColors[event.action.tone]}`}>
+                                                        {event.action.label}
+                                                    </Badge>
+                                                </TableCell>
+
+                                                <TableCell>
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <div className="flex max-w-72 cursor-default items-center gap-2">
+                                                                <Database className="size-4 shrink-0 text-muted-foreground" />
+                                                                <span className="truncate text-sm">{event.resource}</span>
+                                                            </div>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>{event.resource}</TooltipContent>
+                                                    </Tooltip>
+                                                </TableCell>
+
+                                                <TableCell className="pr-6 font-mono text-xs text-muted-foreground">
+                                                    {row.ip || "—"}
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    }) : (
                                         <TableRow className="hover:bg-transparent">
                                             <TableCell colSpan={6}>
                                                 <div className="flex min-h-52 flex-col items-center justify-center text-center">
