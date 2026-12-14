@@ -19,8 +19,7 @@ export function ProductForm({ units, categories, brands }: { units: { id: string
 
     <div className="space-y-2 sm:col-span-2 xl:col-span-3"><Label htmlFor="name">Nombre *</Label><Input id="name" name="name" required disabled={pending} placeholder="Nombre del producto" className={field} /></div>
 
-    <div className="space-y-2"><Label htmlFor="sku">SKU</Label><Input id="sku" name="sku" placeholder="Generación automática" disabled={pending} className={field} /></div>
-    <div className="space-y-2"><Label htmlFor="barcode">Código de barras</Label><Input id="barcode" name="barcode" inputMode="numeric" placeholder="Código opcional" disabled={pending} className={field} /></div>
+    <p className="text-sm text-muted-foreground sm:col-span-2 xl:col-span-3">El SKU, el QR y el código de barras se generan al guardar.</p>
 
     <div className="space-y-2"><Label htmlFor="categoryId">Categoría</Label><Select value={categoryId || "none"} onValueChange={v => setCategoryId(v === "none" ? "" : v)} disabled={pending}><SelectTrigger id="categoryId" className={`w-full ${field}`}><SelectValue placeholder="Seleccionar" /></SelectTrigger><SelectContent><SelectItem value="none">Sin categoría</SelectItem>{categories.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></div>
 
