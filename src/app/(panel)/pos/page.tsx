@@ -9,13 +9,13 @@ import { ScanBarcode, TriangleAlert } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function PosPage() {
-    await requirePermission("sales.create");
+    const actor = await requirePermission("sales.create");
 
     const [general, customers] = await Promise.all([
         db.customer.findFirst({ where: { general: true } }),
         db.customer.findMany({
             where: { active: true },
-            select: { id: true, firstName: true, lastName: true, legalName: true, general: true },
+            select: { id: true, firstName: true, lastName: true, legalName: true, general: true, dni: true },
             orderBy: { firstName: "asc" },
             take: 300
         })
@@ -32,11 +32,12 @@ export default async function PosPage() {
     const list = customers.map(c => ({
         id: c.id,
         name: c.legalName || `${c.firstName ?? ""} ${c.lastName ?? ""}`.trim() || "Cliente",
-        general: c.general
+        general: c.general,
+        dni: c.dni ?? ""
     }));
 
     if (!list.some(c => c.id === general.id)) {
-        list.unshift({ id: general.id, name: "CLIENTE GENERAL", general: true });
+        list.unshift({ id: general.id, name: "CLIENTE GENERAL", general: true, dni: "" });
     }
 
     return (
@@ -57,7 +58,7 @@ export default async function PosPage() {
 
             <Card className="border-0 shadow-sm">
                 <CardContent className="p-3 sm:p-4 lg:p-5">
-                    <Pos customerId={general.id} customers={list} />
+                    <Pos customerId={general.id} customers={list} canCreateCustomer={actor.permissions.includes("customers.create")} />
                 </CardContent>
             </Card>
         </div>

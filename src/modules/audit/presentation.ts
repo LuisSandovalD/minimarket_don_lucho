@@ -4,6 +4,7 @@ const modules: Readonly<Record<string, string>> = {
   BUSINESS: "Negocio",
   CASH: "Caja",
   CATEGORIES: "Categorías",
+  CUSTOMERS: "Clientes",
   OPERATIONS: "Operaciones",
   PRODUCTS: "Productos",
   SALES: "Ventas",
@@ -19,6 +20,7 @@ const resources: Readonly<Record<string, string>> = {
   SALE: "Venta",
   SESSION: "Sesión",
   USER: "Usuario",
+  CUSTOMER: "Cliente",
 
   BRANDS: "Marca",
   BUSINESS: "Negocio",
@@ -65,6 +67,7 @@ const actions: Readonly<Record<string, AuditAction>> = {
   CHANGE_PASSWORD: { label: "Cambio de contraseña", tone: "update" },
   REVOKE_SESSION: { label: "Revocación de sesión", tone: "warning" },
 
+  LOOKUP_DNI: { label: "Consulta de DNI", tone: "info" },
   CHANGE_IMAGE: { label: "Cambio de imagen", tone: "update" },
   CHANGE_PRICE: { label: "Cambio de precio", tone: "update" },
   OPEN: { label: "Apertura de caja", tone: "success" },

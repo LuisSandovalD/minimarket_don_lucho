@@ -6,17 +6,17 @@ import { AppError } from "@/lib/errors";
 import { transact } from "@/lib/transaction";
 import { catalogConfig } from "./config";
 const text = z.string().trim().max(2000).default("");
-const optional = text.transform(v => v || null);
+const optional = text.nullish().transform(v => v || null);
 const name = z.string().trim().min(2).max(180);
 const active = z.boolean().default(true);
-const ruc = z.string().regex(/^\d{11}$/).or(z.literal("")).optional().transform(v => v || null);
-const email = z.email().or(z.literal("")).optional().transform(v => v?.toLowerCase() || null);
+const ruc = z.string().regex(/^\d{11}$/).or(z.literal("")).nullish().transform(v => v || null);
+const email = z.email().or(z.literal("")).nullish().transform(v => v?.toLowerCase() || null);
 const schemas = {
   categories: z.object({ name, description: optional, parentId: optional, active }),
   brands: z.object({ name, active }),
   units: z.object({ name, symbol: z.string().trim().min(1).max(20), type: z.enum(["QUANTITY", "WEIGHT", "VOLUME", "OTHER"]), allowsDecimals: z.boolean().default(false), active }),
   suppliers: z.object({ legalName: name, tradeName: optional, ruc, contactName: optional, phone: optional, email, address: optional, notes: optional, active }),
-  customers: z.object({ firstName: optional, lastName: optional, legalName: optional, dni: z.string().regex(/^\d{8}$/).or(z.literal("")).optional().transform(v => v || null), ruc, phone: optional, email, address: optional, notes: optional, creditLimit: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/).default("0"), active }).refine(v => v.firstName || v.legalName, "Ingresa nombres o razón social."),
+  customers: z.object({ firstName: optional, lastName: optional, legalName: optional, dni: z.string().regex(/^\d{8}$/).or(z.literal("")).nullish().transform(v => v || null), ruc, phone: optional, email, address: optional, notes: optional, creditLimit: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/).default("0"), active }).refine(v => v.firstName || v.legalName, "Ingresa nombres o razón social."),
   users: z.object({ name, email: z.email().transform(v => v.toLowerCase()), password: text, roleId: z.string().min(1), active }),
   roles: z.object({ name, description: optional, active, permissionIds: z.array(z.string()).max(300) }),
   "expense-categories": z.object({ name, active })
@@ -37,7 +37,7 @@ export async function saveCatalog(kind: string, raw: unknown, id?: string) {
       if (id && await tx.product.count({ where: { unitOfMeasureId: id } })) { const unit = await tx.unitOfMeasure.findUniqueOrThrow({ where: { id } }); if (unit.type !== data.type || unit.allowsDecimals !== data.allowsDecimals) throw new AppError("UNIT_IN_USE", "No cambies la dimensión de una unidad en uso."); }
       result = id ? await tx.unitOfMeasure.update({ where: { id }, data }) : await tx.unitOfMeasure.create({ data });
     } else if (kind === "suppliers") { const data = schemas.suppliers.parse(raw); before = id ? await tx.supplier.findUniqueOrThrow({ where: { id } }) : null; result = id ? await tx.supplier.update({ where: { id }, data }) : await tx.supplier.create({ data });
-    } else if (kind === "customers") { const data = schemas.customers.parse(raw); before = id ? await tx.customer.findUniqueOrThrow({ where: { id } }) : null; if (id && (await tx.customer.findUniqueOrThrow({ where: { id } })).general) throw new AppError("GENERAL_CUSTOMER", "Cliente General es un registro reservado."); result = id ? await tx.customer.update({ where: { id }, data }) : await tx.customer.create({ data });
+    } else if (kind === "customers") { const data = schemas.customers.parse(raw); if (data.dni && await tx.customer.findFirst({ where: { dni: data.dni, ...(id ? { id: { not: id } } : {}) }, select: { id: true } })) throw new AppError("CUSTOMER_DUPLICATE", "Ya existe un cliente con ese DNI.", 409); before = id ? await tx.customer.findUniqueOrThrow({ where: { id } }) : null; if (id && (await tx.customer.findUniqueOrThrow({ where: { id } })).general) throw new AppError("GENERAL_CUSTOMER", "Cliente General es un registro reservado."); result = id ? await tx.customer.update({ where: { id }, data }) : await tx.customer.create({ data });
     } else if (kind === "expense-categories") { const data = schemas["expense-categories"].parse(raw); before = id ? await tx.expenseCategory.findUniqueOrThrow({ where: { id } }) : null; result = id ? await tx.expenseCategory.update({ where: { id }, data }) : await tx.expenseCategory.create({ data });
     } else if (kind === "users") {
       const { password, roleId, ...data } = schemas.users.parse(raw); await requirePermission("roles.manage");
@@ -66,7 +66,7 @@ export async function listCatalog(kind: string, page: number, q: string) {
   if (kind === "brands") return { rows: await db.brand.findMany({ where: { name: contains }, skip, take, orderBy: { name: "asc" } }), total: await db.brand.count({ where: { name: contains } }) };
   if (kind === "units") return { rows: await db.unitOfMeasure.findMany({ where: { name: contains }, skip, take, orderBy: { name: "asc" } }), total: await db.unitOfMeasure.count({ where: { name: contains } }) };
   if (kind === "suppliers") return { rows: await db.supplier.findMany({ where: { legalName: contains }, skip, take, orderBy: { legalName: "asc" } }), total: await db.supplier.count({ where: { legalName: contains } }) };
-  if (kind === "customers") { const where = { OR: [{ firstName: contains }, { lastName: contains }, { legalName: contains }, { dni: contains }] }; return { rows: await db.customer.findMany({ where, skip, take, orderBy: { createdAt: "desc" } }), total: await db.customer.count({ where }) }; }
+  if (kind === "customers") { const where = { OR: [{ firstName: contains }, { lastName: contains }, { legalName: contains }, { dni: contains }, { ruc: contains }] }; return { rows: await db.customer.findMany({ where, skip, take, orderBy: { createdAt: "desc" } }), total: await db.customer.count({ where }) }; }
   if (kind === "roles") { const rows = await db.role.findMany({ where: { name: contains }, skip, take, include: { permissions: true }, orderBy: { name: "asc" } }); return { rows: rows.map(r => ({ ...r, permissionIds: r.permissions.map(p => p.permissionId) })), total: await db.role.count({ where: { name: contains } }) }; }
   if (kind === "users") { const rows = await db.user.findMany({ where: { name: contains }, skip, take, select: { id: true, name: true, email: true, active: true, roles: { select: { roleId: true } } }, orderBy: { name: "asc" } }); return { rows: rows.map(r => ({ ...r, roleId: r.roles[0]?.roleId ?? "" })), total: await db.user.count({ where: { name: contains } }) }; }
   return { rows: await db.expenseCategory.findMany({ where: { name: contains }, skip, take, orderBy: { name: "asc" } }), total: await db.expenseCategory.count({ where: { name: contains } }) };
