@@ -60,6 +60,8 @@ const actions: Readonly<Record<string, AuditAction>> = {
   VERIFY_EMAIL: { label: "Correo verificado", tone: "success" },
   PASSWORD_RESET_REQUESTED: { label: "Solicitud de recuperación de contraseña", tone: "info" },
   PASSWORD_RESET: { label: "Restablecimiento de contraseña", tone: "update" },
+  UPDATE_PROFILE: { label: "Actualización de perfil", tone: "update" },
+  REMOVE_PROFILE_IMAGE: { label: "Eliminación de foto de perfil", tone: "update" },
   CHANGE_PASSWORD: { label: "Cambio de contraseña", tone: "update" },
   REVOKE_SESSION: { label: "Revocación de sesión", tone: "warning" },
 

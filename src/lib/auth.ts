@@ -43,7 +43,7 @@ export async function getSessionUser() {
   if (!session || session.expiresAt <= new Date() || !session.user.active || session.user.deletedAt) return null;
   const activeRoles = session.user.roles.filter(({ role }) => role.active);
   const permissions = [...new Set(activeRoles.flatMap(({ role }) => role.permissions.map(({ permission }) => permission.key)))];
-  return { id: session.user.id, name: session.user.name, email: session.user.email, imageUrl: session.user.imageUrl, roles: activeRoles.map(({ role }) => role.name), permissions };
+  return { sessionId: session.id, id: session.user.id, name: session.user.name, email: session.user.email, imageUrl: session.user.imageUrl, roles: activeRoles.map(({ role }) => role.name), permissions };
 }
 
 export async function requireUser() { const user = await getSessionUser(); if (!user) throw new AppError("UNAUTHORIZED", "Debes iniciar sesión.", 401); return user; }

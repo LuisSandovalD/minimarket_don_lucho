@@ -12,6 +12,8 @@ const staticEvents = [
   ["auth", "VERIFY_EMAIL", "User", "success"],
   ["auth", "PASSWORD_RESET_REQUESTED", "PasswordResetToken", "info"],
   ["auth", "PASSWORD_RESET", "User", "update"],
+  ["auth", "UPDATE_PROFILE", "User", "update"],
+  ["auth", "REMOVE_PROFILE_IMAGE", "User", "update"],
   ["auth", "CHANGE_PASSWORD", "User", "update"],
   ["auth", "REVOKE_SESSION", "Session", "warning"],
   ["cash", "OPEN", "CashSession", "success"],

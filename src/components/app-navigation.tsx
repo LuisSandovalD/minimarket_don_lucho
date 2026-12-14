@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { LayoutDashboard, ReceiptText, Package, ClipboardList, WalletCards, Wrench, FileSpreadsheet, ChartNoAxesCombined, Users, ShieldCheck, History, Settings, LogOut, UserRound, ChevronDown } from "lucide-react";
 import { logoutAction } from "@/modules/auth/actions";
-import { Avatar, AvatarFallback } from "./ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -15,7 +15,7 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupConte
 import { ThemeToggle } from "./theme-toggle";
 
 type NavItem = { label: string; href: string; icon: LucideIcon; permissions: string[]; paths: string[] };
-type NavigationUser = { name: string; roles: string[]; permissions: string[] };
+type NavigationUser = { name: string; imageUrl?: string | null; roles: string[]; permissions: string[] };
 type AppNavigationProps = { user: NavigationUser; cashOpen: boolean; children: ReactNode };
 
 const logoImage = process.env.NEXT_PUBLIC_LOGO_IMAGE;
@@ -74,9 +74,9 @@ function NavigationMenu({ items, activeHref }: { items: NavItem[]; activeHref?: 
     );
 }
 
-function UserAvatar({ name }: { name: string }) {
+function UserAvatar({ name, imageUrl }: { name: string; imageUrl?: string | null }) {
     const initials = name.split(" ").filter(Boolean).slice(0, 2).map(n => n[0]).join("").toUpperCase();
-    return <Avatar className="size-8"><AvatarFallback className="text-xs font-semibold">{initials}</AvatarFallback></Avatar>;
+    return <Avatar className="size-8">{imageUrl && <AvatarImage src={imageUrl} alt="" className="object-cover" />}<AvatarFallback className="text-xs font-semibold">{initials}</AvatarFallback></Avatar>;
 }
 
 export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) {
@@ -120,7 +120,7 @@ export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) 
 
                 <SidebarFooter className="p-2">
                     <div className="flex items-center gap-3 rounded-xl bg-sidebar-accent/70 p-2 group-data-[collapsible=icon]:justify-center">
-                        <UserAvatar name={user.name} />
+                        <UserAvatar name={user.name} imageUrl={user.imageUrl} />
                         <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
                             <p className="truncate text-sm font-medium">{user.name}</p>
                             <p className="truncate text-xs text-muted-foreground">{role}</p>
@@ -135,7 +135,7 @@ export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) 
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                         <SidebarTrigger />
                         <div className="min-w-0">
-                            <h1 className="truncate text-sm font-semibold sm:text-base">{active?.label ?? "Minimarket Don Lucho"}</h1>
+                            <h1 className="truncate text-sm font-semibold sm:text-base">{path === "/profile" ? "Perfil y seguridad" : active?.label ?? "Minimarket Don Lucho"}</h1>
                             <p className="hidden text-xs text-muted-foreground md:block">Gestión interna del minimarket</p>
                         </div>
                     </div>
@@ -151,7 +151,7 @@ export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) 
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" className="h-10 gap-2 rounded-xl px-2">
-                                    <UserAvatar name={user.name} />
+                                    <UserAvatar name={user.name} imageUrl={user.imageUrl} />
                                     <span className="hidden max-w-32 truncate text-sm xl:block">{user.name}</span>
                                     <ChevronDown className="hidden size-3.5 text-muted-foreground xl:block" />
                                 </Button>
