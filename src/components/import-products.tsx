@@ -8,6 +8,13 @@ import { Table,TableHeader,TableRow,TableHead,TableBody,TableCell } from "./ui/t
 import { importConfig,type ImportEntity } from "@/modules/imports/config";
 
 type Preview={type:ImportEntity;fileName:string;totalRows:number;headers:string[];mapping:Record<string,string|null>;rows:Record<string,string>[];required:string[];fields:{key:string;label:string}[]};
+const matchingHelp: Record<ImportEntity, string> = {
+  products: "El SKU y el QR se generan al importar. La coincidencia usa el SKU existente, el código de barras del fabricante o el nombre y la unidad del producto.",
+  customers: "La coincidencia usa el DNI o RUC.",
+  suppliers: "La coincidencia usa el RUC.",
+  inventory: "Usa el nombre exacto del producto o un código existente.",
+  sales: "Usa el nombre exacto del producto o un código existente. Cada fila sin referencia registra una venta independiente."
+};
 const types=Object.entries(importConfig) as [ImportEntity,(typeof importConfig)[ImportEntity]][];
 
 export function ImportProducts(){
@@ -22,7 +29,7 @@ export function ImportProducts(){
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">Mapeo de columnas · {config.label}</h2><p className="text-sm text-muted-foreground">{preview.fileName} · {preview.totalRows} filas</p></div><Button variant="secondary" onClick={()=>{setPreview(null);setFile(null)}}>Cambiar archivo</Button></div>
       <div className="grid gap-3 rounded-2xl bg-card p-4 shadow-sm md:grid-cols-2">{preview.headers.map(header=><label key={header} className="grid gap-2 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(170px,1fr)] sm:items-center"><span className="truncate">{header}</span><select value={preview.mapping[header]??""} onChange={e=>setPreview({...preview,mapping:{...preview.mapping,[header]:e.target.value||null}})} className="h-10 min-w-0 rounded-xl bg-muted/40 px-3 text-sm shadow-sm outline-none focus:ring-2 focus:ring-ring/20"><option value="">No importar</option>{preview.fields.map(field=><option key={field.key} value={field.key}>{field.label}{preview.required.includes(field.key)?" *":""}</option>)}</select></label>)}</div>
       <div className="w-full overflow-x-auto rounded-2xl bg-card shadow-sm"><Table className="min-w-max"><TableHeader><TableRow>{preview.headers.map(h=><TableHead key={h} className="whitespace-nowrap">{h}</TableHead>)}</TableRow></TableHeader><TableBody>{preview.rows.slice(0,10).map((row,i)=><TableRow key={i}>{preview.headers.map(h=><TableCell key={h} className="max-w-72 whitespace-nowrap">{row[h]}</TableCell>)}</TableRow>)}</TableBody></Table></div>
-      <div className="flex flex-col gap-4 rounded-2xl bg-card p-4 shadow-sm sm:flex-row sm:items-end sm:justify-between"><div className="space-y-2"><span className="text-sm font-medium">Registros existentes</span><Select value={strategy} onValueChange={setStrategy}><SelectTrigger className="w-full sm:w-64"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="SKIP">Omitir existentes</SelectItem><SelectItem value="UPDATE">Actualizar existentes</SelectItem></SelectContent></Select><p className="text-xs text-muted-foreground">{type==="sales"?"Las ventas se registran como operaciones nuevas; la estrategia no altera ventas existentes.":"La coincidencia usa DNI/RUC, SKU/código o RUC según el tipo."}</p></div><Button disabled={loading||!valid} onClick={confirm}>{loading?"Importando…":"Confirmar importación"}</Button></div>
+      <div className="flex flex-col gap-4 rounded-2xl bg-card p-4 shadow-sm sm:flex-row sm:items-end sm:justify-between"><div className="space-y-2"><span className="text-sm font-medium">Registros existentes</span><Select value={strategy} onValueChange={setStrategy}><SelectTrigger className="w-full sm:w-64"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="SKIP">Omitir existentes</SelectItem><SelectItem value="UPDATE">Actualizar existentes</SelectItem></SelectContent></Select><p className="text-xs text-muted-foreground">{matchingHelp[type]}</p></div><Button disabled={loading||!valid} onClick={confirm}>{loading?"Importando…":"Confirmar importación"}</Button></div>
       {!valid&&<p className="text-sm text-destructive">Mapea todos los campos obligatorios marcados con *.</p>}
     </>}
   </div>
