@@ -11,14 +11,15 @@ export const dynamic = "force-dynamic";
 export default async function PosPage() {
     const actor = await requirePermission("sales.create");
 
-    const [general, customers] = await Promise.all([
+    const [general, customers, settings] = await Promise.all([
         db.customer.findFirst({ where: { general: true } }),
         db.customer.findMany({
             where: { active: true },
             select: { id: true, firstName: true, lastName: true, legalName: true, general: true, dni: true },
             orderBy: { firstName: "asc" },
             take: 300
-        })
+        }),
+        db.businessSettings.findUnique({ where: { id: "singleton" }, select: { requireDigitalReference: true } })
     ]);
 
     if (!general) return (
@@ -58,7 +59,7 @@ export default async function PosPage() {
 
             <Card className="border-0 shadow-sm">
                 <CardContent className="p-3 sm:p-4 lg:p-5">
-                    <Pos customerId={general.id} customers={list} canCreateCustomer={actor.permissions.includes("customers.create")} />
+                    <Pos customerId={general.id} customers={list} canCreateCustomer={actor.permissions.includes("customers.create")} requireDigitalReference={settings?.requireDigitalReference} />
                 </CardContent>
             </Card>
         </div>

@@ -5,13 +5,29 @@ import { audit } from "@/lib/audit";
 import { nextSequence } from "@/lib/sequence";
 import { once, transact } from "@/lib/transaction";
 import { operationPermissions, operationSchema } from "./schemas";
+import { purchaseBatchSchema } from "./workflow";
+import type { z } from "zod";
 import { restoreBatches } from "@/modules/inventory/batches";
 
 export async function executeOperation(raw: unknown) {
   const input = operationSchema.parse(raw);
   const user = await requirePermission(operationPermissions[input.kind]);
   if (input.kind === "adjustment" && input.type !== "ADJUSTMENT") await requirePermission("inventory.register_loss");
-  return transact(tx => once(tx, input.key, user.id, input.kind, input, async () => {
+  return transact(tx => executeInTransaction(tx, input, user));
+}
+
+export async function executePurchaseBatch(raw: unknown) {
+  const { items } = purchaseBatchSchema.parse(raw);
+  const user = await requirePermission("purchases.create");
+  return transact(async tx => {
+    const results: { id: string }[] = [];
+    for (const input of items) results.push(await executeInTransaction(tx, input, user));
+    return results;
+  });
+}
+
+function executeInTransaction(tx: Prisma.TransactionClient, input: z.infer<typeof operationSchema>, user: { id: string }) {
+  return once(tx, input.key, user.id, input.kind, input, async () => {
     const cash = input.kind !== "adjustment" ? await tx.cashSession.findFirst({ where: { userId: user.id, status: "OPEN" } }) : null;
     if (input.kind !== "adjustment" && !cash) throw new AppError("CASH_NOT_OPEN", "Abre caja para registrar la operación.");
     const cashMovement = async (type: "EXPENSE" | "WITHDRAWAL" | "DEPOSIT" | "CREDIT_PAYMENT" | "REFUND", amount: Prisma.Decimal, method: "CASH" | "YAPE" | "PLIN" | "CARD" | "TRANSFER" | "OTHER", referenceId: string) => tx.cashMovement.create({ data: { cashSessionId: cash!.id, type, amount, paymentMethod: method, referenceType: input.kind, referenceId, description: input.reason, userId: user.id } });
@@ -119,5 +135,5 @@ export async function executeOperation(raw: unknown) {
     }
     await audit({ userId: user.id, action: input.kind, module: "operations", resource: input.kind, resourceId: id, after: input }, tx);
     return { id };
-  }));
+  });
 }

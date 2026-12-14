@@ -14,6 +14,8 @@ export type ProductVisualRow = {
   price: string;
   stock: string;
   unit: string;
+  allowsDecimals?: boolean;
+  tracksExpiration?: boolean;
   imageUrl?: string | null;
   code?: string | null;
 };

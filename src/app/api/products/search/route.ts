@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   type Result = Prisma.ProductGetPayload<{ include: typeof include }>;
   const present = (p: Result) => ({
     id: p.id, sku: p.sku, name: p.name, price: p.salePrice.toString(), stock: p.stock.toString(),
-    unit: p.unitOfMeasure.symbol, imageUrl: p.imageUrl, code: p.barcodes[0]?.code ?? null
+    allowsDecimals: p.allowsDecimals, tracksExpiration: p.tracksExpiration, unit: p.unitOfMeasure.symbol, imageUrl: p.imageUrl, code: p.barcodes[0]?.code ?? null
   });
 
   let code = q;

@@ -9,17 +9,19 @@ import { ArrowLeft, ShoppingCart } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function NewSalePage() {
-  await requirePermission("sales.create");
+  const actor = await requirePermission("sales.create");
+  const settings = await db.businessSettings.findUnique({ where: { id: "singleton" }, select: { requireDigitalReference: true } });
 
   const customers = await db.customer.findMany({
     where: { active: true },
-    select: { id: true, firstName: true, lastName: true, legalName: true },
+    select: { id: true, firstName: true, lastName: true, legalName: true, general: true },
     orderBy: { firstName: "asc" },
     take: 300
   });
 
   const list = customers.map(customer => ({
     id: customer.id,
+    general: customer.general,
     name: customer.legalName || `${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim() || "Cliente"
   }));
 
@@ -46,7 +48,7 @@ export default async function NewSalePage() {
 
       <Card className="border-0 shadow-sm">
         <CardContent className="p-4 sm:p-6">
-          <ManualSaleForm customers={list} />
+          <ManualSaleForm customers={list} canCreateCustomer={actor.permissions.includes("customers.create")} requireDigitalReference={settings?.requireDigitalReference} />
         </CardContent>
       </Card>
     </div>
