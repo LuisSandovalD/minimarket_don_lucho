@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
           total = total.plus(new Prisma.Decimal(quantity).mul(unitPrice));
         }
         const rawMethod=normalizeHeader(first.paymentMethod);const method=(paymentAlias[rawMethod]??String(first.paymentMethod??"").trim().toUpperCase());if(!paymentMethods.has(method))throw new Error(`Método de pago inválido: ${first.paymentMethod}`);
-        await createSale({idempotencyKey:`import-${job.id}-${lines[0].n}`,customerId:customer.id,discount:0,items,payments:[{method,amount:total.toDecimalPlaces(2).toString(),receivedAmount:method==="CASH"?total.toDecimalPlaces(2).toString():undefined}]},user.id);created++;
+        await createSale({idempotencyKey:randomUUID(),customerId:customer.id,discount:0,items,payments:[{method,amount:total.toDecimalPlaces(2).toString(),receivedAmount:method==="CASH"?total.toDecimalPlaces(2).toString():undefined}]},user.id);created++;
       } catch(error){await addError(lines[0].n,error)}
     }
   } else {
