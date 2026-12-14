@@ -1,158 +1,135 @@
-import { db } from "@/lib/db";
+import Link from "next/link";
+import { Banknote, Boxes, CalendarDays, ChartNoAxesCombined, CircleDollarSign, PackageX, ReceiptText, ShoppingCart, WalletCards } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { money } from "@/lib/utils";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Banknote, Boxes, CircleDollarSign, CreditCard, ReceiptText, ShoppingCart, TrendingUp, WalletCards } from "lucide-react";
+import { DashboardTrend, RankedChart } from "@/components/dashboard-charts";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { dashboardVisibility, loadDashboard } from "@/modules/dashboard/data";
+import { dashboardPeriod, periodLabel, type DashboardSearch } from "@/modules/dashboard/period";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
-    const user = await requirePermission("dashboard.view");
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<DashboardSearch> }) {
+  const user = await requirePermission("dashboard.view");
+  const params = await searchParams;
+  const period = dashboardPeriod(user.roles, params);
+  const yearSelected = !period.error && params.periodo === "anio"
+    && params.desde === undefined && params.hasta === undefined;
+  const monthSelected = !yearSelected && period.from === period.monthStart && period.to === period.today;
+  const access = dashboardVisibility(user.permissions);
+  const data = await loadDashboard(period, access);
+  const showPeriod = access.sales || access.expenses;
+  const stats = [
+    ...(access.sales ? [
+      { label: "Ventas netas", value: money(data.sales.toString()), icon: CircleDollarSign, caption: "Después de devoluciones" },
+      { label: "Operaciones", value: data.operations.toLocaleString("es-PE"), icon: ShoppingCart, caption: "Ventas vigentes del período" },
+      { label: "Ticket promedio", value: money(data.average.toString()), icon: ReceiptText, caption: "Venta neta por operación" }
+    ] : []),
+    ...(access.expenses ? [
+      { label: "Gastos", value: money(data.expenses.toString()), icon: Banknote, caption: "Gastos activos del período" }
+    ] : []),
+    ...(access.sales && access.expenses && user.permissions.includes("reports.profit") ? [
+      { label: "Ventas menos gastos", value: money(data.sales.minus(data.expenses).toString()), icon: ChartNoAxesCombined, caption: "Antes del costo de mercadería" }
+    ] : [])
+  ];
+  const current = [
+    ...(access.inventory ? [
+      { label: "Stock bajo", value: data.lowStock.toLocaleString("es-PE"), icon: Boxes, caption: "En su mínimo o por debajo" },
+      { label: "Sin existencias", value: data.emptyStock.toLocaleString("es-PE"), icon: PackageX, caption: "Stock en cero o negativo" }
+    ] : []),
+    ...(access.credits ? [
+      { label: "Créditos por cobrar", value: money(data.debt.toString()), icon: WalletCards, caption: "Saldo pendiente total" }
+    ] : [])
+  ];
 
-    const [sales, payments, lowStock, debts, expenses] = await Promise.all([
-        db.sale.aggregate({
-            where: { createdAt: { gte: start }, status: { not: "CANCELLED" } },
-            _sum: { total: true },
-            _count: true
-        }),
-        db.salePayment.groupBy({
-            by: ["method"],
-            where: { sale: { createdAt: { gte: start }, status: { not: "CANCELLED" } } },
-            _sum: { amount: true }
-        }),
-        db.product.count({
-            where: { active: true, deletedAt: null, stock: { lte: db.product.fields.minimumStock } }
-        }),
-        db.customerCredit.aggregate({ _sum: { balance: true } }),
-        db.expense.aggregate({
-            where: { createdAt: { gte: start }, status: "ACTIVE" },
-            _sum: { amount: true }
-        })
-    ]);
+  function renderStats(cards: typeof stats) {
+    return cards.map(({ label, value, icon: Icon, caption }) => (
+      <Card key={label} className="shadow-sm">
+        <CardContent className="flex items-start justify-between gap-3 px-5">
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">{label}</p>
+            <p className="mt-2 break-words text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{caption}</p>
+          </div>
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+            <Icon className="size-5" aria-hidden="true" />
+          </div>
+        </CardContent>
+      </Card>
+    ));
+  }
 
-    const canProfit = user.permissions.includes("reports.profit");
-    const salesTotal = Number(sales._sum.total ?? 0);
-    const expenseTotal = Number(expenses._sum.amount ?? 0);
-    const debtTotal = Number(debts._sum.balance ?? 0);
-    const result = salesTotal - expenseTotal;
+  return (
+    <div className="min-w-0 space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          {period.canSelectDates ? "Resumen del negocio" : "Resumen operativo"}
+        </h1>
+        <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+          <CalendarDays aria-hidden="true" className="size-4" />
+          {period.canSelectDates ? periodLabel(period.from, period.to) : `Hoy · ${periodLabel(period.today, period.today)}`}
+        </p>
+      </header>
 
-    const stats = [
-        { label: "Ventas de hoy", value: money(salesTotal), icon: CircleDollarSign, description: "Ingresos registrados" },
-        { label: "Operaciones", value: sales._count.toString(), icon: ShoppingCart, description: "Ventas completadas" },
-        { label: "Deuda pendiente", value: money(debtTotal), icon: WalletCards, description: "Créditos por cobrar" },
-        { label: "Stock bajo", value: lowStock.toString(), icon: Boxes, description: lowStock ? "Productos por reponer" : "Inventario estable" }
-    ];
-
-    return (
-        <div className="space-y-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <p className="text-sm font-medium text-muted-foreground">Panel general</p>
-                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Resumen de hoy</h1>
-                    <p className="mt-1 text-sm text-muted-foreground">Estado actual de las operaciones del minimarket.</p>
-                </div>
-
-                <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
-                    Actualizado en tiempo real
-                </Badge>
+      {period.canSelectDates && (
+        <Card className="shadow-sm">
+          <CardContent className="space-y-3 px-5">
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant={monthSelected ? "default" : "outline"} size="sm">
+                <Link href="/dashboard" aria-current={monthSelected ? "true" : undefined}>Este mes</Link>
+              </Button>
+              <Button asChild variant={yearSelected ? "default" : "outline"} size="sm">
+                <Link href="/dashboard?periodo=anio" aria-current={yearSelected ? "true" : undefined}>Este año</Link>
+              </Button>
             </div>
+            <form action="/dashboard" method="get" className="flex flex-wrap items-end gap-3" aria-label="Período del dashboard">
+              <div className="min-w-36 flex-1 space-y-1.5 sm:flex-none">
+                <Label htmlFor="dashboard-from">Desde</Label>
+                <Input key={period.from} type="date" id="dashboard-from" name="desde" defaultValue={period.from} max={period.today} required />
+              </div>
+              <div className="min-w-36 flex-1 space-y-1.5 sm:flex-none">
+                <Label htmlFor="dashboard-to">Hasta</Label>
+                <Input key={period.to} type="date" id="dashboard-to" name="hasta" defaultValue={period.to} max={period.today} required />
+              </div>
+              <Button type="submit" variant="secondary">Aplicar fechas</Button>
+            </form>
+            {period.error && <p role="alert" className="text-sm text-destructive">{period.error} Se está mostrando este mes.</p>}
+          </CardContent>
+        </Card>
+      )}
 
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {stats.map(({ label, value, icon: Icon, description }) => (
-                    <Card key={label} className="border-0 shadow-sm transition-shadow hover:shadow-md">
-                        <CardContent className="p-5">
-                            <div className="flex items-start justify-between gap-4">
-                                <div className="min-w-0">
-                                    <p className="text-sm text-muted-foreground">{label}</p>
-                                    <p className="mt-2 truncate text-2xl font-semibold tracking-tight">{value}</p>
-                                    <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-                                </div>
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
-                                    <Icon className="size-5" />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))}
-            </section>
+      {showPeriod && (
+        <>
+          <section aria-label="Indicadores del período" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+            {renderStats(stats)}
+          </section>
+          <DashboardTrend points={data.trend} granularity={period.granularity} showSales={access.sales} showExpenses={access.expenses} />
+        </>
+      )}
 
-            <section className="grid gap-5 lg:grid-cols-[1.15fr_.85fr]">
-                <Card className="border-0 shadow-sm">
-                    <CardHeader>
-                        <div className="flex items-center justify-between gap-3">
-                            <div>
-                                <CardTitle className="flex items-center gap-2 text-base">
-                                    <CreditCard className="size-4 text-muted-foreground" />
-                                    Métodos de pago
-                                </CardTitle>
-                                <CardDescription>Distribución de los cobros realizados hoy.</CardDescription>
-                            </div>
-                            <Badge variant="outline" className="border-0 bg-muted font-normal">
-                                {payments.length} {payments.length === 1 ? "método" : "métodos"}
-                            </Badge>
-                        </div>
-                    </CardHeader>
+      {access.sales && (
+        <section aria-label="Detalle de ventas del período" className="grid gap-5 lg:grid-cols-2">
+          <RankedChart title="Productos con mayores ventas" description="Los seis productos con mayor importe vendido, después de descuentos y devoluciones."
+            empty="Sin ventas de productos en este período." rows={data.products} />
+          <RankedChart title="Métodos de pago" description="Importes registrados en las ventas vigentes antes de devoluciones. Incluye fiados."
+            empty="Sin pagos registrados en este período." rows={data.payments} color="bg-chart-3" />
+        </section>
+      )}
 
-                    <CardContent>
-                        {payments.length ? (
-                            <div className="space-y-2">
-                                {payments.map(row => (
-                                    <div key={row.method} className="flex items-center justify-between rounded-xl bg-muted/45 px-4 py-3">
-                                        <div className="flex items-center gap-3">
-                                            <div className="flex size-9 items-center justify-center rounded-lg bg-background shadow-sm">
-                                                <Banknote className="size-4 text-muted-foreground" />
-                                            </div>
-                                            <div>
-                                                <p className="text-sm font-medium">{row.method}</p>
-                                                <p className="text-xs text-muted-foreground">Monto recaudado</p>
-                                            </div>
-                                        </div>
-                                        <span className="text-sm font-semibold">{money(row._sum.amount?.toString() ?? 0)}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className="flex min-h-44 flex-col items-center justify-center rounded-xl bg-muted/35 px-6 text-center">
-                                <ReceiptText className="mb-3 size-8 text-muted-foreground/60" />
-                                <p className="text-sm font-medium">Aún no hay ventas registradas</p>
-                                <p className="mt-1 text-xs text-muted-foreground">Los métodos de pago aparecerán cuando se registren operaciones.</p>
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
+      {current.length > 0 && (
+        <section aria-labelledby="dashboard-current" className="space-y-3">
+          <h2 id="dashboard-current" className="text-lg font-semibold">Situación actual</h2>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{renderStats(current)}</div>
+          {access.inventory && <RankedChart title="Categorías con más productos por reponer"
+            description="Las seis categorías con más productos en su stock mínimo o por debajo."
+            empty="No hay productos en stock bajo." rows={data.stock} color="bg-chart-5" />}
+        </section>
+      )}
 
-                <Card className="border-0 shadow-sm">
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-base">
-                            <TrendingUp className="size-4 text-muted-foreground" />
-                            Control operativo
-                        </CardTitle>
-                        <CardDescription>Indicadores financieros básicos del día.</CardDescription>
-                    </CardHeader>
-
-                    <CardContent className="space-y-3">
-                        <div className="rounded-xl bg-muted/45 p-4">
-                            <p className="text-xs text-muted-foreground">Ventas acumuladas</p>
-                            <p className="mt-1 text-xl font-semibold">{money(salesTotal)}</p>
-                        </div>
-
-                        <div className="rounded-xl bg-muted/45 p-4">
-                            <p className="text-xs text-muted-foreground">Gastos de hoy</p>
-                            <p className="mt-1 text-xl font-semibold">{money(expenseTotal)}</p>
-                        </div>
-
-                        {canProfit && (
-                            <div className="rounded-xl bg-primary p-4 text-primary-foreground shadow-sm">
-                                <p className="text-xs opacity-75">Resultado antes de costo</p>
-                                <p className="mt-1 text-xl font-semibold">{money(result)}</p>
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
-            </section>
-        </div>
-    );
+      {!showPeriod && !current.length && <p className="rounded-xl bg-muted p-5 text-sm text-muted-foreground">Tu rol aún no tiene indicadores disponibles.</p>}
+    </div>
+  );
 }
