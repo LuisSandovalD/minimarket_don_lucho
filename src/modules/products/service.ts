@@ -4,7 +4,7 @@ import { transact } from "@/lib/transaction";
 import { audit } from "@/lib/audit";
 import { AppError } from "@/lib/errors";
 import { nextSequence } from "@/lib/sequence";
-import { productSchema } from "./schemas";
+import { productSchema, productEditSchema, productEditPermissions } from "./schemas";
 
 export async function generateProductCodes(tx: Prisma.TransactionClient, manufacturerBarcode?: string) {
   const settings = await tx.businessSettings.findUnique({ where: { id: "singleton" } });
@@ -53,5 +53,60 @@ export async function updateProductPrice(productId: string, newPrice: string, re
     await tx.productPriceHistory.create({ data: { productId, oldPrice: before.salePrice, newPrice: price, reason, userId } });
     await audit({ userId, action: "CHANGE_PRICE", module: "products", resource: "Product", resourceId: productId, before: { salePrice: before.salePrice.toString() }, after: { salePrice: price.toString() }, metadata: { reason } }, tx);
     return product;
+  });
+}
+
+
+export async function editProduct(raw: unknown, actor: { id: string; permissions: string[] }) {
+  const input = productEditSchema.parse(raw);
+  if (!productEditPermissions(input, actor.permissions)) throw new AppError("FORBIDDEN", "No tienes permiso para editar estos datos.", 403);
+  return transact(async tx => {
+    const before = await tx.product.findFirst({ where: { id: input.id, deletedAt: null } });
+    if (!before) throw new AppError("NOT_FOUND", "Producto no encontrado.", 404);
+    if (before.updatedAt.toISOString() !== input.version) throw new AppError("PRODUCT_CHANGED", "El producto cambió desde que lo abriste. Actualiza la página antes de guardar.", 409);
+    const data: Prisma.ProductUncheckedUpdateInput = {};
+    const previous: Record<string, unknown> = {};
+    const next: Record<string, unknown> = {};
+    const fields = ["name", "shortName", "description", "categoryId", "brandId"] as const;
+    for (const key of fields) {
+      const value = input[key];
+      if (value === undefined) continue;
+      const normalized = key === "name" ? value : value || null;
+      if (before[key] === normalized) continue;
+      if (key === "name") data.name = value;
+      else data[key] = normalized;
+      previous[key] = before[key]; next[key] = normalized;
+    }
+    if (data.categoryId && !await tx.productCategory.findFirst({ where: { id: String(data.categoryId), active: true, deletedAt: null } })) throw new AppError("CATEGORY", "Selecciona una categoría activa.");
+    if (data.brandId && !await tx.brand.findFirst({ where: { id: String(data.brandId), active: true, deletedAt: null } })) throw new AppError("BRAND", "Selecciona una marca activa.");
+    if (input.minimumStock !== undefined) {
+      const amount = new Prisma.Decimal(input.minimumStock);
+      if (!before.allowsDecimals && !amount.isInteger()) throw new AppError("QUANTITY", "El stock mínimo debe ser entero para este producto.");
+      if (!before.minimumStock.equals(amount)) {
+        data.minimumStock = amount; previous.minimumStock = before.minimumStock.toString(); next.minimumStock = amount.toString();
+      }
+    }
+    const priceKeys = ["salePrice", "purchasePrice", "wholesalePrice", "promotionalPrice"] as const;
+    let changedPrice = false;
+    for (const key of priceKeys) {
+      const rawPrice = input[key];
+      if (rawPrice === undefined) continue;
+      const amount = rawPrice === "" ? null : new Prisma.Decimal(rawPrice);
+      const old = before[key];
+      if (amount === null ? old === null : old?.equals(amount)) continue;
+      if (key === "salePrice" || key === "purchasePrice") {
+        if (amount === null) throw new AppError("PRICE", "El precio es obligatorio.");
+        data[key] = amount;
+      } else data[key] = amount;
+      changedPrice = true; previous[key] = old?.toString() ?? null; next[key] = amount?.toString() ?? null;
+    }
+    if (changedPrice && (!input.reason || input.reason.length < 3)) throw new AppError("PRICE_REASON", "Indica el motivo del cambio de precio (mínimo 3 caracteres).");
+    if (!Object.keys(data).length) return { id: before.id };
+    const product = await tx.product.update({ where: { id: before.id }, data });
+    if (!before.salePrice.equals(product.salePrice)) {
+      await tx.productPriceHistory.create({ data: { productId: product.id, oldPrice: before.salePrice, newPrice: product.salePrice, reason: input.reason, userId: actor.id } });
+    }
+    await audit({ userId: actor.id, action: changedPrice ? "CHANGE_PRICE" : "UPDATE", module: "products", resource: "Product", resourceId: product.id, before: previous, after: next, metadata: changedPrice ? { reason: input.reason } : undefined }, tx);
+    return { id: product.id };
   });
 }
