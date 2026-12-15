@@ -7,7 +7,7 @@ export function ChartCard({ title, description, empty, isEmpty, children }: Char
   isEmpty: boolean; children: ReactNode;
 }) {
   return (
-    <Card className="min-w-0 shadow-sm">
+    <Card className="panel-surface h-full min-w-0 rounded-2xl border shadow-sm">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>

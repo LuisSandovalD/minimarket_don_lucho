@@ -27,18 +27,18 @@ export function ColumnChart<T extends Point>({ points, series, formatValue, deta
       </ul>
       <div aria-hidden="true" className="overflow-x-auto pb-1">
         <div className="flex min-w-[28rem] gap-3">
-          <div className="flex h-40 shrink-0 flex-col justify-between text-right text-xs tabular-nums text-muted-foreground">
+          <div className="flex h-48 shrink-0 flex-col justify-between text-right text-xs tabular-nums text-muted-foreground">
             <span>{formatValue(top)}</span><span>{formatValue(top / 2)}</span><span>{formatValue(0)}</span>
           </div>
           <div className="min-w-0 flex-1">
-            <div className="relative h-40 border-y border-border">
+            <div className="relative h-48 border-y border-border">
               <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-border" />
               <div className="relative grid h-full" style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
                 {points.map(point => (
                   <div key={point.id} className="flex h-full items-end justify-center gap-0.5 px-0.5"
                     title={`${point.detail} · ${series.map(item => `${item.label}: ${formatValue(item.value(point))}`).join(" · ")}`}>
                     {series.map(item => (
-                      <div key={item.id} className={`w-full max-w-8 rounded-t-sm ${item.color}`}
+                      <div key={item.id} className={`panel-column w-full max-w-8 rounded-t-md ${item.color}`}
                         style={{ height: `${Math.max(0, item.value(point)) / top * 100}%` }} />
                     ))}
                   </div>

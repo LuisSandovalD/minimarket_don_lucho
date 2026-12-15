@@ -263,3 +263,46 @@
 [data-slot="select-viewport"][data-radix-select-viewport]::-webkit-scrollbar-thumb:hover {
   background: var(--muted-foreground);
 }
+
+
+/* Motion and modular surfaces for the dashboard, profile and catalog.
+   All colors inherit the existing light/dark theme. */
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes panel-bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes panel-column-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.panel-intro {
+  animation: panel-enter 260ms ease-out both;
+}
+.panel-stagger > * {
+  animation: panel-enter 340ms cubic-bezier(.2,.7,.2,1) both;
+}
+.panel-stagger > :nth-child(2) { animation-delay: 35ms; }
+.panel-stagger > :nth-child(3) { animation-delay: 70ms; }
+.panel-stagger > :nth-child(4) { animation-delay: 105ms; }
+.panel-stagger > :nth-child(n+5) { animation-delay: 140ms; }
+.panel-surface {
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+.panel-surface:hover, .panel-surface:focus-within {
+  border-color: color-mix(in oklab, var(--muted-foreground) 35%, var(--border));
+}
+.panel-bar { transform-origin: left; animation: panel-bar-grow 600ms cubic-bezier(.2,.7,.2,1) both; }
+.panel-column { transform-origin: bottom; animation: panel-column-grow 600ms cubic-bezier(.2,.7,.2,1) both; }
+.panel-hero {
+  background: linear-gradient(115deg, var(--card) 25%, color-mix(in oklab, var(--foreground) 5%, var(--card)));
+}
+.panel-product-photo img { transition: transform 220ms ease-out; }
+@media (hover:hover) { .panel-product:hover .panel-product-photo img { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) {
+  .panel-intro, .panel-stagger > *, .panel-bar, .panel-column { animation: none !important; transform: none !important; }
+  .panel-product:hover .panel-product-photo img { transform: none; }
+}

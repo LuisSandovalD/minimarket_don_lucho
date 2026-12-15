@@ -15,8 +15,8 @@ export function DashboardTrend({ points, granularity, showSales, showExpenses }:
       empty="Sin movimientos en el período seleccionado."
       points={granularity === "hour" ? points.map(point => ({ ...point, label: point.detail })) : points}
       series={[
-        ...(showSales ? [{ id: "sales", label: "Ventas netas", color: "bg-chart-1", value: (point: Point) => point.sales }] : []),
-        ...(showExpenses ? [{ id: "expenses", label: "Gastos", color: "bg-chart-4", value: (point: Point) => point.expenses }] : [])
+        ...(showSales ? [{ id: "sales", label: "Ventas netas", color: "bg-foreground/80", value: (point: Point) => point.sales }] : []),
+        ...(showExpenses ? [{ id: "expenses", label: "Gastos", color: "bg-muted-foreground/60", value: (point: Point) => point.expenses }] : [])
       ]}
       formatValue={money} detailHeading="Período" detailLabel={`Ver importes por ${unit}`}
     />

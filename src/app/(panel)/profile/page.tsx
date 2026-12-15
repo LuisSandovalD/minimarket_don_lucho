@@ -20,14 +20,14 @@ export default async function Page() {
   const ordered = [...sessions].sort((a, b) => Number(b.id === actor.sessionId) - Number(a.id === actor.sessionId));
 
   return (
-    <div className="w-full space-y-6">
-      <header className="space-y-2">
+    <div className="w-full min-w-0 space-y-6">
+      <header className="panel-intro flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Perfil y seguridad</h1>
         <p className="text-sm text-muted-foreground">Administra tus datos personales, tu contraseña y los dispositivos conectados.</p>
-      </header>
+      </div><div className="flex flex-wrap gap-2"><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{profile.emailVerifiedAt?"Correo verificado":"Correo pendiente de verificación"}</span><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{sessions.length} {sessions.length===1?"sesión activa":"sesiones activas"}</span></div></header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card className="rounded-2xl shadow-sm">
+      <div className="panel-stagger grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <Card className="panel-surface min-w-0 rounded-2xl border shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base"><UserRound className="size-5 text-muted-foreground" />Información personal</CardTitle>
             <CardDescription>Personaliza tu cuenta y tu foto de perfil.</CardDescription>
@@ -37,16 +37,15 @@ export default async function Page() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl shadow-sm h-full">
+        <div className="min-w-0 space-y-5"><Card className="panel-surface min-w-0 rounded-2xl border shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base"><KeyRound className="size-5 text-muted-foreground" />Contraseña</CardTitle>
             <CardDescription>Al cambiarla, se cerrarán todas las sesiones activas de tu cuenta.</CardDescription>
           </CardHeader>
           <CardContent><PasswordForm /></CardContent>
         </Card>
-      </div>
 
-      <Card className="rounded-2xl shadow-sm">
+      <Card className="panel-surface min-w-0 rounded-2xl border shadow-sm">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="size-5 text-muted-foreground" />Sesiones activas</CardTitle>
@@ -62,7 +61,7 @@ export default async function Page() {
                 const current = session.id === actor.sessionId;
                 const Device = info.mobile ? Smartphone : Monitor;
                 return (
-                  <li key={session.id} className="flex flex-wrap items-center gap-3 py-4 first:pt-0 last:pb-0">
+                  <li key={session.id} className="flex flex-wrap items-center gap-3 py-3.5 first:pt-0 last:pb-0">
                     <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted/60"><Device className="size-5 text-muted-foreground" aria-hidden="true" /></div>
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -81,7 +80,7 @@ export default async function Page() {
             </ul>
           ) : <p className="py-6 text-center text-sm text-muted-foreground">No hay sesiones activas.</p>}
         </CardContent>
-      </Card>
+      </Card></div></div>
     </div>
   );
 }

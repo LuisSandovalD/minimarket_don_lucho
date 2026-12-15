@@ -16,7 +16,7 @@ export function HorizontalBarChart({ rows, color = "bg-chart-1", ...labels }: Ch
               <span className="shrink-0 tabular-nums">{row.display}</span>
             </div>
             <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
-              <div className={`h-full rounded-full ${color}`} style={{ width: `${max > 0 ? Math.max(0, row.value) / max * 100 : 0}%` }} />
+              <div className={`panel-bar h-full rounded-full ${color}`} style={{ width: `${max > 0 ? Math.max(0, row.value) / max * 100 : 0}%` }} />
             </div>
           </li>
         ))}

@@ -72,14 +72,14 @@ export function ProfileDetails({ profile }: { profile: Profile }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center">
-        <Avatar className="size-20 sm:size-24">
+      <div className="panel-hero relative flex flex-col gap-5 overflow-hidden rounded-2xl border p-5 sm:flex-row sm:items-center sm:p-6">
+        <Avatar className="size-20 shrink-0 ring-4 ring-background sm:size-24">
           {profile.imageUrl && <AvatarImage src={profile.imageUrl} alt="Foto de perfil" className="object-cover" />}
           <AvatarFallback className="text-2xl font-semibold">{initials}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="break-words text-base font-semibold">{profile.name}</p>
-          <p className="text-xs text-muted-foreground">Foto de perfil · JPG, PNG o WEBP</p>
+          <p className="break-words text-xl font-semibold tracking-tight">{profile.name}</p>
+          <p className="break-words text-sm text-muted-foreground">{profile.roles.join(", ") || "Sin rol asignado"}</p><p className="text-xs text-muted-foreground">Foto de perfil · JPG, PNG o WEBP</p>
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" aria-label="Seleccionar foto de perfil" disabled={photoBusy} onChange={event => void upload(event.target.files?.[0])} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" disabled={photoBusy} onClick={() => input.current?.click()}>
@@ -100,7 +100,7 @@ export function ProfileDetails({ profile }: { profile: Profile }) {
           <Input id="profile-email" type="email" value={profile.email} readOnly className="bg-muted/30" />
           <p className="text-xs text-muted-foreground">El correo identifica tu cuenta y se gestiona desde Administración.</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2">
           <div className="space-y-1">
             <p className="text-xs text-muted-foreground">Rol asignado</p>
             <p className="break-words text-sm font-medium">{profile.roles.join(", ") || "Sin rol asignado"}</p>
@@ -116,7 +116,7 @@ export function ProfileDetails({ profile }: { profile: Profile }) {
           {pending ? "Guardando…" : "Guardar cambios"}
         </Button>
       </form>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-4">
         <div className="space-y-1">
           <p className="flex items-center gap-2 text-sm font-medium"><MailCheck className="size-4 text-muted-foreground" />{profile.verified ? "Correo verificado" : "Correo pendiente de verificación"}</p>
           <p className="text-xs text-muted-foreground">{profile.verified ? "Tu dirección de correo está confirmada." : "Confirma tu dirección mediante un enlace de verificación."}</p>
