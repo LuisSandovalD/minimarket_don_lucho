@@ -1,3 +1,4 @@
+import { ModuleHeader } from "@/components/panel/module-header";
 import { displayLabel } from "@/lib/display-labels";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -18,23 +19,13 @@ export default async function ExpensesPage() {
   const canCreate = actor.permissions.includes("expenses.create");
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <CircleDollarSign className="size-5 text-muted-foreground" />
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Gastos</h1>
-          </div>
-          <p className="text-sm text-muted-foreground">Registra y consulta egresos de caja.</p>
-        </div>
-
-        <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
+    <div className="module-page">
+      <ModuleHeader title="Gastos" description={<>Registra y consulta egresos de caja.</>} icon={CircleDollarSign} actions={<Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
           Últimos {expenses.length} registros
-        </Badge>
-      </div>
+        </Badge>}/>
 
       {canCreate && (
-        <Card className="border-0 shadow-sm">
+        <Card className="panel-surface rounded-2xl border shadow-sm">
           <CardHeader>
             <CardTitle className="text-base">Registrar gasto</CardTitle>
             <CardDescription>Descuenta el monto de la caja abierta y queda registrado en auditoría.</CardDescription>
@@ -45,7 +36,7 @@ export default async function ExpensesPage() {
         </Card>
       )}
 
-      <Card className="border-0 shadow-sm">
+      <Card className="panel-surface rounded-2xl border shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">Historial de gastos</CardTitle>
           <CardDescription>Egresos activos registrados por los usuarios.</CardDescription>

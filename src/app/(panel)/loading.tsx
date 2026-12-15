@@ -11,12 +11,12 @@ function QuickActionsSkeleton({ count = 4 }: { count?: number }) {
   return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{Array.from({length:count}).map((_,i)=><div key={i} className="rounded-2xl bg-card p-4 shadow-sm"><div className="flex items-start justify-between"><Skeleton className="size-10 rounded-xl"/><Skeleton className="size-4"/></div><Skeleton className="mt-4 h-4 w-28"/><Skeleton className="mt-2 h-3 w-40 max-w-full"/></div>)}</div>;
 }
 
-function TableSkeleton({ rows = 7, columns = 6, search = false, action = false }: { rows?: number; columns?: number; search?: boolean; action?: boolean }) {
-  return <div className="space-y-6"><HeaderSkeleton action={action}/>{search&&<Skeleton className="h-10 w-full max-w-xl rounded-xl"/>}<div className="overflow-hidden rounded-2xl bg-card shadow-sm"><div className="overflow-x-auto"><div className="min-w-[760px]"><div className="grid gap-4 bg-muted/35 px-5 py-4" style={{gridTemplateColumns:`repeat(${columns},minmax(90px,1fr))`}}>{Array.from({length:columns}).map((_,i)=><Skeleton key={i} className="h-3 w-20"/>)}</div>{Array.from({length:rows}).map((_,r)=><div key={r} className="grid gap-4 px-5 py-4" style={{gridTemplateColumns:`repeat(${columns},minmax(90px,1fr))`}}>{Array.from({length:columns}).map((_,c)=><Skeleton key={c} className={`h-4 ${c===0?"w-28":"w-20"}`}/>)}</div>)}</div></div></div></div>;
+function TableSkeleton({ rows = 7, columns = 6, search = false, action = false, hideHeader = false }: { rows?: number; columns?: number; search?: boolean; action?: boolean; hideHeader?: boolean }) {
+  return <div className="space-y-6">{!hideHeader&&<HeaderSkeleton action={action}/>} {search&&<Skeleton className="h-10 w-full max-w-xl rounded-xl"/>}<div className="overflow-hidden rounded-2xl bg-card shadow-sm"><div className="overflow-x-auto"><div className="min-w-[760px]"><div className="grid gap-4 bg-muted/35 px-5 py-4" style={{gridTemplateColumns:`repeat(${columns},minmax(90px,1fr))`}}>{Array.from({length:columns}).map((_,i)=><Skeleton key={i} className="h-3 w-20"/>)}</div>{Array.from({length:rows}).map((_,r)=><div key={r} className="grid gap-4 px-5 py-4" style={{gridTemplateColumns:`repeat(${columns},minmax(90px,1fr))`}}>{Array.from({length:columns}).map((_,c)=><Skeleton key={c} className={`h-4 ${c===0?"w-28":"w-20"}`}/>)}</div>)}</div></div></div></div>;
 }
 
 function ModuleTableSkeleton({ actions = 4, columns = 6, search = false }: { actions?: number; columns?: number; search?: boolean }) {
-  return <div className="w-full space-y-6"><HeaderSkeleton/><QuickActionsSkeleton count={actions}/>{search&&<Skeleton className="h-10 w-full max-w-xl rounded-xl"/>}<div className="overflow-hidden rounded-2xl bg-card shadow-sm"><div className="overflow-x-auto"><div className="min-w-[760px]"><div className="grid gap-4 bg-muted/35 px-5 py-4" style={{gridTemplateColumns:`repeat(${columns},minmax(90px,1fr))`}}>{Array.from({length:columns}).map((_,i)=><Skeleton key={i} className="h-3 w-20"/>)}</div>{Array.from({length:6}).map((_,r)=><div key={r} className="grid gap-4 px-5 py-4" style={{gridTemplateColumns:`repeat(${columns},minmax(90px,1fr))`}}>{Array.from({length:columns}).map((_,c)=><Skeleton key={c} className="h-4 w-20"/>)}</div>)}</div></div></div></div>;
+  return <div className="module-page"><HeaderSkeleton/><QuickActionsSkeleton count={actions}/><TableSkeleton rows={6} columns={columns} search={search} hideHeader/></div>;
 }
 
 function FormSkeleton({ sections = 2 }: { sections?: number }) {
@@ -39,7 +39,7 @@ export default function Loading() {
   const path=usePathname();
   if(path==="/sales") return <ModuleTableSkeleton actions={4} columns={6}/>;
   if(path==="/purchases") return <ModuleTableSkeleton actions={2} columns={5}/>;
-  if(path==="/products") return <ModuleTableSkeleton actions={5} columns={5} search/>;
+  if(path==="/products") return <div className="module-page"><HeaderSkeleton action/><QuickActionsSkeleton count={5}/><Skeleton className="h-12 w-full"/><div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr))]">{Array.from({length:10}).map((_,i)=><Skeleton key={i} className="h-64 rounded-2xl"/>)}</div></div>;
   if(path==="/pos") return <PosSkeleton/>;
   if(path==="/reports") return <ReportsSkeleton/>;
   if(path==="/imports") return <ImportSkeleton/>;

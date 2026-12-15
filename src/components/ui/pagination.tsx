@@ -10,7 +10,7 @@ const Pagination = ({
 }: React.ComponentProps<"nav">) => (
   <nav
     role="navigation"
-    aria-label="pagination"
+    aria-label="Paginación"
     className={cn("mx-auto flex w-full justify-center", className)}
     {...props}
   />
@@ -24,7 +24,7 @@ const PaginationContent = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ul
     ref={ref}
-    className={cn("flex flex-row items-center gap-1", className)}
+    className={cn("flex flex-row flex-wrap items-center gap-1", className)}
     {...props}
   />
 ))
@@ -72,12 +72,12 @@ const PaginationPrevious = ({
 }: Omit<React.ComponentProps<typeof PaginationLink>, "size">) => (
   <PaginationLink
     {...props}
-    aria-label="Go to previous page"
+    aria-label="Ir a la página anterior"
     size="default"
     className={cn("gap-1 pl-2.5", className)}
   >
     <ChevronLeft className="h-4 w-4" />
-    <span>Previous</span>
+    <span>Anterior</span>
   </PaginationLink>
 )
 
@@ -89,11 +89,11 @@ const PaginationNext = ({
 }: Omit<React.ComponentProps<typeof PaginationLink>, "size">) => (
   <PaginationLink
     {...props}
-    aria-label="Go to next page"
+    aria-label="Ir a la página siguiente"
     size="default"
     className={cn("gap-1 pr-2.5", className)}
   >
-    <span>Next</span>
+    <span>Siguiente</span>
     <ChevronRight className="h-4 w-4" />
   </PaginationLink>
 )
@@ -113,7 +113,7 @@ const PaginationEllipsis = ({
     {...props}
   >
     <MoreHorizontal className="h-4 w-4" />
-    <span className="sr-only">More pages</span>
+    <span className="sr-only">Más páginas</span>
   </span>
 )
 
@@ -127,4 +127,18 @@ export {
   PaginationPrevious,
   PaginationNext,
   PaginationEllipsis,
+}
+
+// Shared pagination for server-rendered catalogs and client-side admin screens.
+export function PanelPagination({ page, total, pageSize, href }: { page: number; total: number; pageSize: number; href: (page: number) => string }) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const pages = [...new Set([1, page-1, page, page+1, totalPages])].filter(p=>p>=1&&p<=totalPages).sort((a,b)=>a-b);
+  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+    <p className="text-xs text-muted-foreground">Mostrando {total ? (page-1)*pageSize+1 : 0}–{Math.min(page*pageSize,total)} de {total} registros · Página {page} de {totalPages}</p>
+    {totalPages>1&&<Pagination className="mx-0 w-auto"><PaginationContent className="flex-wrap">
+      {page>1&&<PaginationItem><PaginationPrevious href={href(page-1)}/></PaginationItem>}
+      {pages.map((p,i)=><PaginationItem key={p} className="flex items-center">{i>0&&p-pages[i-1]>1&&<PaginationEllipsis/>}<PaginationLink href={href(p)} isActive={p===page} aria-label={`Página ${p}`}>{p}</PaginationLink></PaginationItem>)}
+      {page<totalPages&&<PaginationItem><PaginationNext href={href(page+1)}/></PaginationItem>}
+    </PaginationContent></Pagination>}
+  </div>;
 }

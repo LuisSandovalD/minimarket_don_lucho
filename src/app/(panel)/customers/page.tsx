@@ -1,11 +1,12 @@
+import { CatalogSearch } from "@/components/panel/catalog-search";
+import { ModuleHeader } from "@/components/panel/module-header";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { money } from "@/lib/utils";
-import { ContactRound, Search } from "lucide-react";
+import { ContactRound } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 
 export const dynamic = "force-dynamic";
@@ -35,27 +36,14 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   });
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <ContactRound className="size-5 text-muted-foreground" />
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Clientes y fiados</h1>
-          </div>
-          <p className="text-sm text-muted-foreground">Cuenta corriente, límites de crédito y saldos pendientes.</p>
-        </div>
-
-        <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
+    <div className="module-page">
+      <ModuleHeader title="Clientes y fiados" description={<>Cuenta corriente, límites de crédito y saldos pendientes.</>} icon={ContactRound} actions={<Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
           {customers.length} clientes
-        </Badge>
-      </div>
+        </Badge>}/>
 
-      <form className="relative max-w-xl">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input name="q" defaultValue={q} placeholder="Buscar por nombre, DNI o RUC..." className="border-0 bg-card pl-9 shadow-sm" />
-      </form>
+      <CatalogSearch query={q} placeholder="Buscar por nombre, DNI o RUC..."/>
 
-      <Card className="border-0 shadow-sm">
+      <Card className="panel-surface rounded-2xl border shadow-sm">
         <CardContent className="p-0">
           <ScrollArea className="w-full">
             <Table>

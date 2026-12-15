@@ -1,7 +1,7 @@
-import Link from "next/link";
+import { PanelPagination } from "@/components/ui/pagination";
+import { ModuleHeader } from "@/components/panel/module-header";
 import { db } from "@/lib/db";
-import { Button } from "@/components/ui/button";
-import { auditPagination, auditPageLinks } from "@/modules/audit/pagination";
+import { auditPagination } from "@/modules/audit/pagination";
 import { requirePermission } from "@/lib/auth";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Activity, Database, ShieldCheck, ChevronLeft, ChevronRight } from "lucide-react";
+import { Activity, Database, ShieldCheck } from "lucide-react";
 import { presentAuditEvent, type AuditTone } from "@/modules/audit/presentation";
 
 export const dynamic = "force-dynamic";
@@ -27,13 +27,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
 
     const { page: requested } = await searchParams;
     const total = await db.auditLog.count();
-    const { page, totalPages, skip, take, first, last } = auditPagination(requested, total);
+    const { page, skip, take } = auditPagination(requested, total);
     const rows = await db.auditLog.findMany({
         select: { id: true, createdAt: true, module: true, action: true, resource: true, ip: true, user: { select: { name: true, roles: { select: { role: { select: { name: true, active: true } } } } } } },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip, take
     });
-    const pages = auditPageLinks(page, totalPages);
     const href = (p: number) => `/audit?page=${p}`;
 
     const initials = (name?: string | null) =>
@@ -41,22 +40,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
 
     return (
         <TooltipProvider>
-            <div className="w-full space-y-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <ShieldCheck className="size-5 text-muted-foreground" />
-                            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Auditoría</h1>
-                        </div>
-                        <p className="text-sm text-muted-foreground">Registro inmutable de acciones sensibles realizadas dentro del sistema.</p>
-                    </div>
-
-                    <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
+            <div className="module-page">
+                <ModuleHeader title="Auditoría" description={<>Registro inmutable de acciones sensibles realizadas dentro del sistema.</>} icon={ShieldCheck} actions={<Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
                         {total.toLocaleString("es-PE")} registros
-                    </Badge>
-                </div>
+                    </Badge>}/>
 
-                <Card className="border-0 shadow-sm">
+                <Card className="panel-surface rounded-2xl border shadow-sm">
                     <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <CardTitle className="flex items-center gap-2 text-base">
@@ -150,14 +139,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                             <ScrollBar orientation="horizontal" />
                         </ScrollArea>
                     </CardContent>
-                    <div className="flex flex-col gap-3 border-t px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-                        <p className="text-xs text-muted-foreground">Mostrando {first}–{last} de {total} registros · Página {page} de {totalPages}</p>
-                        {totalPages>1&&<nav aria-label="Paginación de auditoría" className="flex flex-wrap items-center gap-2">
-                            {page>1?<Button variant="outline" size="sm" asChild><Link href={href(page-1)}><ChevronLeft/>Anterior</Link></Button>:<Button variant="outline" size="sm" disabled><ChevronLeft/>Anterior</Button>}
-                            {pages.map((p,i)=><div key={p} className="flex items-center gap-1">{i>0&&p-pages[i-1]>1&&<span className="text-xs text-muted-foreground">…</span>}{p===page?<Button size="sm" aria-current="page" disabled>{p}</Button>:<Button asChild size="sm" variant="ghost"><Link href={href(p)} aria-label={`Ir a página ${p}`}>{p}</Link></Button>}</div>)}
-                            {page<totalPages?<Button variant="outline" size="sm" asChild><Link href={href(page+1)}>Siguiente<ChevronRight/></Link></Button>:<Button variant="outline" size="sm" disabled>Siguiente<ChevronRight/></Button>}
-                        </nav>}
-                    </div>
+                    <div className="border-t p-3 sm:p-4"><PanelPagination page={page} total={total} pageSize={take} href={href}/></div>
                 </Card>
                 <p className="text-xs text-muted-foreground">Se muestran los roles asignados actualmente a cada usuario, no necesariamente los que tenía al realizar la acción.</p>
             </div>

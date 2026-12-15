@@ -1,3 +1,4 @@
+import { ModuleHeader } from "@/components/panel/module-header";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { SettingsForm } from "@/components/settings-form";
@@ -13,22 +14,12 @@ export default async function Page() {
     const editable = actor.permissions.includes("settings.update");
 
     return (
-        <div className="w-full space-y-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                        <Settings2 className="size-5 text-muted-foreground" />
-                        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Configuración del negocio</h1>
-                    </div>
-                    <p className="text-sm text-muted-foreground">Administra la información general, ventas, inventario y preferencias del minimarket.</p>
-                </div>
-
-                <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
+        <div className="module-page">
+            <ModuleHeader title="Configuración del negocio" description={<>Administra la información general, ventas, inventario y preferencias del minimarket.</>} icon={Settings2} actions={<Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
                     {editable ? "Edición habilitada" : "Solo lectura"}
-                </Badge>
-            </div>
+                </Badge>}/>
 
-            <Card className="w-full border-0 shadow-sm">
+            <Card className="panel-surface w-full rounded-2xl border shadow-sm">
                 <CardHeader>
                     <CardTitle>Información general</CardTitle>
                     <CardDescription>

@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils";
 export function Stepper({ steps, step }: { steps: string[]; step: number }) {
   return <nav aria-label="Progreso del formulario" className="w-full min-w-0 rounded-xl border bg-muted/15 px-4 py-3 sm:px-5">
     <p className="mb-3 text-xs font-medium text-muted-foreground">Paso {step + 1} de {steps.length}</p>
-    <ol className="grid grid-cols-2 gap-3 sm:flex sm:items-center">
+    <ol className="grid grid-cols-2 gap-3 md:flex md:items-center">
       {steps.map((label, i) => <li key={label} aria-current={i === step ? "step" : undefined} className="flex min-w-0 flex-1 items-center gap-2">
         <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-medium", i === step ? "border-primary bg-primary text-primary-foreground" : i < step ? "border-border bg-muted text-foreground" : "border-border bg-transparent text-muted-foreground")}>{i < step ? <Check className="size-4" aria-label="Completado" /> : i + 1}</span>
-        <span className={cn("text-xs sm:text-sm", i === step ? "font-semibold" : "text-muted-foreground")}>{label}</span>
-        {i < steps.length - 1 && <span className={cn("hidden h-px flex-1 sm:block", i < step ? "bg-muted-foreground/50" : "bg-border")} />}
+        <span className={cn("min-w-0 break-words text-xs sm:text-sm", i === step ? "font-semibold" : "text-muted-foreground")}>{label}</span>
+        {i < steps.length - 1 && <span className={cn("hidden h-px flex-1 md:block", i < step ? "bg-muted-foreground/50" : "bg-border")} />}
       </li>)}
     </ol>
   </nav>;

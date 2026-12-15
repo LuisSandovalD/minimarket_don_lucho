@@ -306,3 +306,15 @@
   .panel-intro, .panel-stagger > *, .panel-bar, .panel-column { animation: none !important; transform: none !important; }
   .panel-product:hover .panel-product-photo img { transform: none; }
 }
+
+
+/* Shared module rhythm. The outer application shell stays full width. */
+.module-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  min-width: 0;
+}
+.module-page > * { min-width: 0; }
+@media (min-width: 1024px) { .module-page { gap: 1.75rem; } }

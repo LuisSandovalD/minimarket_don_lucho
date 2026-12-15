@@ -25,8 +25,8 @@ export function SettingsForm({ values, editable }: { values: Record<string, stri
 
     return (
         <form action={action} className="w-full space-y-8">
-            <section className="grid w-full gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {fields.map(([key, label]) => (
+            <section className="space-y-4 rounded-xl border p-4 sm:p-5"><div><h2 className="text-base font-semibold">Datos del negocio</h2><p className="mt-1 text-xs text-muted-foreground">Identificación y datos de contacto.</p></div><div className="grid w-full gap-5 sm:grid-cols-2">
+                {fields.slice(0,4).map(([key, label]) => (
                     <div key={key} className="space-y-2">
                         <Label htmlFor={key}>{label}</Label>
                         <Input
@@ -39,7 +39,9 @@ export function SettingsForm({ values, editable }: { values: Record<string, stri
                     </div>
                 ))}
 
-                <div className="space-y-2">
+            </div></section>
+            <section className="space-y-4 rounded-xl border p-4 sm:p-5"><div><h2 className="text-base font-semibold">Ventas e inventario</h2><p className="mt-1 text-xs text-muted-foreground">Numeración, impuestos y controles de existencias.</p></div><div className="grid w-full gap-5 sm:grid-cols-2 xl:grid-cols-3">{fields.slice(4).map(([key,label])=><div key={key} className="space-y-2"><Label htmlFor={key}>{label}</Label><Input id={key} name={key} defaultValue={values[key]} disabled={!editable||pending} className="h-10 w-full bg-muted/30"/></div>)}</div></section>
+            <section className="space-y-4 rounded-xl border p-4 sm:p-5"><div><h2 className="text-base font-semibold">Cobros y comprobantes</h2><p className="mt-1 text-xs text-muted-foreground">Preferencias de impresión y referencias de pago.</p></div><div className="grid gap-5 sm:grid-cols-2"><div className="space-y-2">
                     <Label htmlFor="ticketWidth">Ancho de ticket</Label>
                     <Select name="ticketWidth" defaultValue={values.ticketWidth} disabled={!editable || pending}>
                         <SelectTrigger id="ticketWidth" className="h-10 w-full bg-muted/30 shadow-sm">
@@ -64,9 +66,9 @@ export function SettingsForm({ values, editable }: { values: Record<string, stri
                         </SelectContent>
                     </Select>
                 </div>
-            </section>
+            </div></section>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-h-5">
                     {state && (
                         <p role="status" className={`text-sm ${state.success ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>

@@ -1,3 +1,4 @@
+import { ModuleHeader } from "@/components/panel/module-header";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { OperationForm } from "@/components/operation-form";
@@ -18,16 +19,10 @@ export default async function Page() {
   const items = kinds.includes("refund") ? await db.saleItem.findMany({ where: { sale: { status: { notIn: ["CANCELLED", "REFUNDED"] } } }, include: { product: { select: { name: true } }, sale: { select: { code: true } } }, orderBy: { sale: { createdAt: "desc" } }, take: 200 }) : [];
 
   return (
-    <div className="w-full space-y-6">
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <Wrench className="size-5 text-muted-foreground" />
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Operaciones</h1>
-        </div>
-        <p className="text-sm text-muted-foreground">Compra, gasto, abono, ajuste de inventario, anulación y devoluciones en un solo lugar.</p>
-      </div>
+    <div className="module-page">
+      <ModuleHeader title="Operaciones" description={<>Compra, gasto, abono, ajuste de inventario, anulación y devoluciones en un solo lugar.</>} icon={Wrench}/>
 
-      <Card className="border-0 shadow-sm">
+      <Card className="panel-surface rounded-2xl border shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">Registrar operación</CardTitle>
           <CardDescription>Cada operación valida permisos, actualiza saldos y queda registrada en auditoría.</CardDescription>

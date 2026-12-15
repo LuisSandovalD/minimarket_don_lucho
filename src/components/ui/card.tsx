@@ -3,42 +3,42 @@ import { cn } from "@/lib/utils";
 
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow", className)} {...props} />
+    <div ref={ref} className={cn("min-w-0 overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm", className)} {...props} />
   )
 );
 Card.displayName = "Card";
 
 const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("flex min-w-0 flex-col space-y-1.5 p-6", className)} {...props} />
+    <div ref={ref} className={cn("flex min-w-0 flex-col gap-1.5 p-5 sm:p-6", className)} {...props} />
   )
 );
 CardHeader.displayName = "CardHeader";
 
 const CardTitle = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("min-w-0 font-semibold leading-none tracking-tight", className)} {...props} />
+    <div ref={ref} className={cn("min-w-0 break-words font-semibold leading-snug tracking-tight", className)} {...props} />
   )
 );
 CardTitle.displayName = "CardTitle";
 
 const CardDescription = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("min-w-0 text-sm text-muted-foreground", className)} {...props} />
+    <div ref={ref} className={cn("min-w-0 text-sm leading-relaxed text-muted-foreground", className)} {...props} />
   )
 );
 CardDescription.displayName = "CardDescription";
 
 const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("min-w-0 p-6 pt-0", className)} {...props} />
+    <div ref={ref} className={cn("min-w-0 p-5 pt-0", className)} {...props} />
   )
 );
 CardContent.displayName = "CardContent";
 
 const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("flex min-w-0 items-center p-6 pt-0", className)} {...props} />
+    <div ref={ref} className={cn("flex min-w-0 items-center gap-3 p-5 pt-0", className)} {...props} />
   )
 );
 CardFooter.displayName = "CardFooter";

@@ -1,3 +1,4 @@
+import { ModuleHeader } from "@/components/panel/module-header";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { OperationForm } from "@/components/operation-form";
@@ -17,23 +18,13 @@ export default async function CreditsPage() {
   const debtors = customers.filter(c => Number(c.credit?.balance ?? 0) > 0);
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Wallet className="size-5 text-muted-foreground" />
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Fiados y créditos</h1>
-          </div>
-          <p className="text-sm text-muted-foreground">Saldos y abonos de clientes.</p>
-        </div>
-
-        <Badge variant={debtors.length ? "secondary" : "outline"} className="w-fit rounded-full border-0 bg-muted px-3 py-1 font-normal">
+    <div className="module-page">
+      <ModuleHeader title="Fiados y créditos" description={<>Saldos y abonos de clientes.</>} icon={Wallet} actions={<Badge variant={debtors.length ? "secondary" : "outline"} className="w-fit rounded-full border-0 bg-muted px-3 py-1 font-normal">
           {debtors.length} con deuda pendiente
-        </Badge>
-      </div>
+        </Badge>}/>
 
       {canPay && (
-        <Card className="border-0 shadow-sm">
+        <Card className="panel-surface rounded-2xl border shadow-sm">
           <CardHeader>
             <CardTitle className="text-base">Registrar abono</CardTitle>
             <CardDescription>Descuenta el monto del saldo pendiente del cliente.</CardDescription>
@@ -44,7 +35,7 @@ export default async function CreditsPage() {
         </Card>
       )}
 
-      <Card className="border-0 shadow-sm">
+      <Card className="panel-surface rounded-2xl border shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">Saldos de clientes</CardTitle>
           <CardDescription>Últimos 200 clientes con movimiento de crédito.</CardDescription>

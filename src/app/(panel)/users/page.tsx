@@ -1,3 +1,4 @@
+import { ModuleHeader } from "@/components/panel/module-header";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Badge } from "@/components/ui/badge";
@@ -35,30 +36,15 @@ export default async function UsersPage() {
   });
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Users className="size-5 text-muted-foreground" />
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              Usuarios
-            </h1>
-          </div>
-
-          <p className="text-sm text-muted-foreground">
-            Gestiona los usuarios y roles del sistema.
-          </p>
-        </div>
-
-        <Badge
+    <div className="module-page">
+      <ModuleHeader title="Usuarios" description={<>Gestiona los usuarios y roles del sistema.</>} icon={Users} actions={<Badge
           variant="secondary"
           className="w-fit rounded-full px-3 py-1 font-normal"
         >
           {users.length} usuarios
-        </Badge>
-      </div>
+        </Badge>}/>
 
-      <Card className="border-0 shadow-sm">
+      <Card className="panel-surface rounded-2xl border shadow-sm">
         <CardContent className="p-0">
           <ScrollArea className="w-full">
             <Table>

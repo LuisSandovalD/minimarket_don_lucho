@@ -131,7 +131,7 @@ export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) 
             </Sidebar>
 
             <SidebarInset className="min-w-0">
-                <header className="sticky top-0 z-30 flex h-14 items-center bg-background/85 px-3 shadow-sm backdrop-blur-xl sm:h-16 sm:px-4 md:px-6">
+                <header className="sticky top-0 z-30 flex h-14 items-center border-b bg-background/95 px-3 backdrop-blur-xl sm:h-16 sm:px-4 md:px-6">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                         <SidebarTrigger />
                         <div className="min-w-0">
@@ -172,7 +172,7 @@ export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) 
                 </header>
 
                 <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden">
-                    <div className="mx-auto w-full max-w-[1800px] p-3 sm:p-4 md:p-6">{children}</div>
+                    <div className="w-full min-w-0 p-4 sm:p-5 lg:p-7">{children}</div>
                 </main>
             </SidebarInset>
         </SidebarProvider>

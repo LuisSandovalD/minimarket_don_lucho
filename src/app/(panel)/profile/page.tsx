@@ -1,3 +1,4 @@
+import { ModuleHeader } from "@/components/panel/module-header";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dateTime } from "@/lib/utils";
@@ -20,11 +21,8 @@ export default async function Page() {
   const ordered = [...sessions].sort((a, b) => Number(b.id === actor.sessionId) - Number(a.id === actor.sessionId));
 
   return (
-    <div className="w-full min-w-0 space-y-6">
-      <header className="panel-intro flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Perfil y seguridad</h1>
-        <p className="text-sm text-muted-foreground">Administra tus datos personales, tu contraseña y los dispositivos conectados.</p>
-      </div><div className="flex flex-wrap gap-2"><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{profile.emailVerifiedAt?"Correo verificado":"Correo pendiente de verificación"}</span><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{sessions.length} {sessions.length===1?"sesión activa":"sesiones activas"}</span></div></header>
+    <div className="module-page">
+      <ModuleHeader title="Perfil y seguridad" description="Administra tus datos personales, contraseña y dispositivos conectados." icon={UserRound} actions={<><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{profile.emailVerifiedAt?"Correo verificado":"Correo pendiente de verificación"}</span><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{sessions.length} {sessions.length===1?"sesión activa":"sesiones activas"}</span></>}/>
 
       <div className="panel-stagger grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Card className="panel-surface min-w-0 rounded-2xl border shadow-sm">

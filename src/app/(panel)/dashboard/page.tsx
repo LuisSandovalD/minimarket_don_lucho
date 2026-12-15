@@ -42,7 +42,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   ];
 
   return (
-    <div className="w-full min-w-0 space-y-6">
+    <div className="module-page">
       <header className="panel-intro panel-hero flex flex-col gap-5 rounded-2xl border p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-2">
           <p className="text-xs font-medium text-muted-foreground">Minimarket Don Lucho</p>

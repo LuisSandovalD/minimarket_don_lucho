@@ -1,3 +1,4 @@
+import { ModuleHeader } from "@/components/panel/module-header";
 import { displayLabel } from "@/lib/display-labels";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -31,26 +32,12 @@ export default async function InventoryPage() {
   });
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Boxes className="size-5 text-muted-foreground" />
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              Inventario y Kardex
-            </h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Últimos 100 movimientos registrados.
-          </p>
-        </div>
-
-        <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
+    <div className="module-page">
+      <ModuleHeader title="Inventario y Kardex" description={<>Últimos 100 movimientos registrados.</>} icon={Boxes} actions={<Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
           {movements.length} movimientos
-        </Badge>
-      </div>
+        </Badge>}/>
 
-      <Card className="border-0 shadow-sm">
+      <Card className="panel-surface rounded-2xl border shadow-sm">
         <CardContent className="p-0">
           <ScrollArea className="w-full">
             <Table>

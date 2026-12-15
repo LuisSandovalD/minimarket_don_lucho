@@ -1,3 +1,4 @@
+import { ModuleHeader } from "@/components/panel/module-header";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { customerSearchSelect, presentCustomer } from "@/modules/customers/search";
@@ -15,21 +16,10 @@ export default async function NewSalePage() {
   const list = general ? [presentCustomer(general)] : [];
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <ShoppingCart className="size-5 text-muted-foreground" />
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Nueva venta</h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Registra una venta manual con cliente, productos y método de pago.
-          </p>
-        </div>
+    <div className="module-page">
+      <ModuleHeader title="Nueva venta" description={<>Registra una venta manual con cliente, productos y método de pago.</>} icon={ShoppingCart}/>
 
-      </div>
-
-      <Card className="border-0 shadow-sm">
+      <Card className="panel-surface rounded-2xl border shadow-sm">
         <CardContent className="p-4 sm:p-6">
           <ManualSaleForm customers={list} canCreateCustomer={actor.permissions.includes("customers.create")} requireDigitalReference={settings?.requireDigitalReference} />
         </CardContent>
