@@ -13,9 +13,10 @@ import { ProductPicker, ProductImage, type ProductVisualRow } from "./product-vi
 import { PAYMENT_METHODS, PAYMENT_LABELS } from "@/lib/payment-methods";
 import { validPositive, saleTotal } from "@/modules/operations/workflow";
 import { money } from "@/lib/utils";
+import { CustomerPicker, type CustomerOption } from "./customer-picker";
 import { CustomerQuickDialog } from "./customer-quick-dialog";
 
-type Party = { id: string; name: string; general?: boolean };
+type Party = { id: string; name: string; general?: boolean; dni?: string; ruc?: string };
 type Line = { product: ProductVisualRow; quantity: number; price: number; batch: string; expiresAt: string };
 type Props = { kind: "sale" | "purchase"; parties: Party[]; canCreateCustomer?: boolean; requireDigitalReference?: boolean };
 
@@ -38,6 +39,9 @@ export function TransactionWizard({ kind, parties, canCreateCustomer, requireDig
   const router = useRouter();
   const available = [...added, ...parties.filter(p => !added.some(a => a.id === p.id))];
   const party = available.find(p => p.id === partyId);
+  const asCustomer = (p: Party): CustomerOption => ({ ...p, general: !!p.general });
+  const general = parties.find(p => p.general);
+  function selectCustomer(p: CustomerOption) { setAdded(a => [p, ...a.filter(v => v.id !== p.id)]); setPartyId(p.id); setError(""); }
   const total = saleTotal(lines.map(l => ({ quantity: l.quantity, unitPrice: l.price })));
   const digital = ["YAPE", "PLIN", "CARD", "TRANSFER"].includes(method);
 
@@ -103,10 +107,10 @@ export function TransactionWizard({ kind, parties, canCreateCustomer, requireDig
     <Stepper steps={steps} step={step} />
     {step === 0 && <section className="w-full min-w-0 space-y-5 py-2">
       <div className="space-y-1"><h2 className="text-lg font-semibold">{purchase ? "Selecciona el proveedor" : "Selecciona el cliente"}</h2><p className="text-sm text-muted-foreground">{purchase ? "Indica quién suministra la mercadería." : "Elige un cliente existente o registra uno nuevo."}</p></div>
-      <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto]"><div className="min-w-0 space-y-2"><Label htmlFor="party">{purchase ? "Proveedor" : "Cliente"}</Label>
-      <Select value={partyId || undefined} onValueChange={setPartyId}><SelectTrigger id="party" className="w-full"><SelectValue placeholder="Seleccionar" /></SelectTrigger><SelectContent>{available.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div>
-      {!purchase && canCreateCustomer && <Button type="button" variant="outline" onClick={() => setCustomerDialog(true)}>Registrar cliente</Button>}</div>
-      {customerDialog && <CustomerQuickDialog onClose={() => setCustomerDialog(false)} onSelect={p => { setAdded(a => [p, ...a.filter(v => v.id !== p.id)]); setPartyId(p.id); setCustomerDialog(false); }} />}
+      <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">{purchase?<div className="min-w-0 space-y-2"><Label htmlFor="party">{purchase ? "Proveedor" : "Cliente"}</Label>
+      <Select value={partyId || undefined} onValueChange={setPartyId}><SelectTrigger id="party" className="w-full"><SelectValue placeholder="Seleccionar" /></SelectTrigger><SelectContent>{available.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div>:<CustomerPicker value={party?asCustomer(party):undefined} general={general?asCustomer(general):undefined} onSelect={selectCustomer}/>}
+      {!purchase && canCreateCustomer && <Button type="button" variant="outline" className="sm:mt-7 sm:h-11" onClick={() => setCustomerDialog(true)}>Registrar cliente</Button>}</div>
+      {customerDialog && <CustomerQuickDialog onClose={() => setCustomerDialog(false)} onSelect={p => { selectCustomer(p); setCustomerDialog(false); }} />}
     </section>}
     {step === 1 && <section className="w-full min-w-0 space-y-4">
       <div className="space-y-1"><h2 className="text-lg font-semibold">Agrega los productos</h2><p className="text-sm text-muted-foreground">Busca los artículos que necesitas y ajusta sus cantidades.</p></div>

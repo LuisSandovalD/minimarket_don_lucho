@@ -21,7 +21,7 @@ export async function createSale(raw: unknown, userId: string) {
       return repeated;
     }
     const cashSession = await tx.cashSession.findFirst({ where: { userId, status: "OPEN" } }); if (!cashSession) throw new AppError("CASH_NOT_OPEN", "Debes abrir caja antes de vender.", 409);
-    const customer = await tx.customer.findUnique({ where: { id: input.customerId }, include: { credit: true } }); if (!customer || !customer.active) throw new AppError("CUSTOMER_NOT_FOUND", "Cliente no disponible.", 404);
+    const customer = await tx.customer.findUnique({ where: { id: input.customerId }, include: { credit: true } }); if (!customer || !customer.active || customer.deletedAt) throw new AppError("CUSTOMER_NOT_FOUND", "Cliente no disponible.", 404);
     const products = await tx.product.findMany({ where: { id: { in: input.items.map(i => i.productId) }, active: true, deletedAt: null } }); if (products.length !== new Set(input.items.map(i => i.productId)).size) throw new AppError("PRODUCT_NOT_FOUND", "Uno o más productos no están disponibles.", 404);
     authorizeSale(input, actor.permissions, products);
     for (const item of input.items) {

@@ -1,5 +1,6 @@
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { customerSearchSelect, presentCustomer } from "@/modules/customers/search";
 import { ManualSaleForm } from "@/components/manual-sale-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { ShoppingCart } from "lucide-react";
@@ -10,18 +11,8 @@ export default async function NewSalePage() {
   const actor = await requirePermission("sales.create");
   const settings = await db.businessSettings.findUnique({ where: { id: "singleton" }, select: { requireDigitalReference: true } });
 
-  const customers = await db.customer.findMany({
-    where: { active: true },
-    select: { id: true, firstName: true, lastName: true, legalName: true, general: true },
-    orderBy: { firstName: "asc" },
-    take: 300
-  });
-
-  const list = customers.map(customer => ({
-    id: customer.id,
-    general: customer.general,
-    name: customer.legalName || `${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim() || "Cliente"
-  }));
+  const general = await db.customer.findFirst({ where: { general: true, active: true, deletedAt: null }, select: customerSearchSelect });
+  const list = general ? [presentCustomer(general)] : [];
 
   return (
     <div className="w-full space-y-6">

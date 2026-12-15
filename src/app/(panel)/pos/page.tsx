@@ -1,9 +1,9 @@
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { customerSearchSelect, presentCustomer } from "@/modules/customers/search";
 import { Pos } from "@/components/pos";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { ScanBarcode, TriangleAlert } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -11,14 +11,8 @@ export const dynamic = "force-dynamic";
 export default async function PosPage() {
     const actor = await requirePermission("sales.create");
 
-    const [general, customers, settings] = await Promise.all([
-        db.customer.findFirst({ where: { general: true } }),
-        db.customer.findMany({
-            where: { active: true },
-            select: { id: true, firstName: true, lastName: true, legalName: true, general: true, dni: true },
-            orderBy: { firstName: "asc" },
-            take: 300
-        }),
+    const [general, settings] = await Promise.all([
+        db.customer.findFirst({ where: { general: true, active: true, deletedAt: null }, select: customerSearchSelect }),
         db.businessSettings.findUnique({ where: { id: "singleton" }, select: { requireDigitalReference: true } })
     ]);
 
@@ -30,16 +24,7 @@ export default async function PosPage() {
         </Alert>
     );
 
-    const list = customers.map(c => ({
-        id: c.id,
-        name: c.legalName || `${c.firstName ?? ""} ${c.lastName ?? ""}`.trim() || "Cliente",
-        general: c.general,
-        dni: c.dni ?? ""
-    }));
-
-    if (!list.some(c => c.id === general.id)) {
-        list.unshift({ id: general.id, name: "CLIENTE GENERAL", general: true, dni: "" });
-    }
+    const list = [presentCustomer(general)];
 
     return (
         <div className="space-y-6">
@@ -52,9 +37,6 @@ export default async function PosPage() {
                     <p className="mt-1 text-sm text-muted-foreground">Registra ventas con lector USB, cámara, pagos mixtos y ventas al crédito.</p>
                 </div>
 
-                <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
-                    {list.length} clientes disponibles
-                </Badge>
             </div>
 
             <Card className="border-0 shadow-sm">
