@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
+import { useSearchIndex } from "./search-index-provider";
+import { rankCustomers } from "@/modules/search/customer-rank";
 
 export type CustomerOption = { id: string; name: string; general: boolean; dni?: string; ruc?: string };
 type Props = { value?: CustomerOption; general?: CustomerOption; onSelect: (customer: CustomerOption) => void; id?: string };
@@ -20,11 +22,17 @@ export function CustomerPicker({ value, general, onSelect, id }: Props) {
   const [index, setIndex] = useState(0);
   const [retry, setRetry] = useState(0);
   const term = query.trim();
+  const {customers}=useSearchIndex();
+  const complete=customers?.complete===true;
+  const local=useMemo(()=>{const candidates=[value,general,...(customers?.rows??[])].filter((c):c is CustomerOption=>!!c);return rankCustomers(term,[...new Map(candidates.reverse().map(c=>[c.id,c])).values()]);},[term,value,general,customers]);
+  const needsRemote=!complete||local.length===0;
   const current = result?.term === term ? result : null;
-  const rows = term.length >= 2 ? current?.rows ?? [] : term ? [] : [general, value].filter((c, i, all): c is CustomerOption => !!c && all.findIndex(other => other?.id === c.id) === i);
+  const rows = !term?[]:!needsRemote?local:current&&!current.error?current.rows:local;
+  const loading=!!(term&&needsRemote&&!current);
+  const error=!!(needsRemote&&current?.error);
 
   useEffect(() => {
-    if (!open || term.length < 2) return;
+    if (!open || !term || !needsRemote) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -35,9 +43,9 @@ export function CustomerPicker({ value, general, onSelect, id }: Props) {
       } catch {
         if (!controller.signal.aborted) setResult({ term, rows: [], error: true });
       }
-    }, 250);
+    }, 80);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [open, term, retry]);
+  }, [open, term, retry, needsRemote]);
 
   function close() { setOpen(false); setQuery(""); setResult(null); setIndex(0); }
   function choose(customer: CustomerOption) { onSelect(customer); close(); }
@@ -58,13 +66,13 @@ export function CustomerPicker({ value, general, onSelect, id }: Props) {
       <button type="button" aria-label={open?"Cerrar búsqueda":"Abrir búsqueda de clientes"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-accent" onMouseDown={event=>event.preventDefault()} onClick={()=>{if(open)close();else{input.current?.focus();show();}}}><ChevronDown className="size-4"/></button>
     </div>
     {open && <div className="overflow-hidden rounded-xl border bg-popover">
-      <div role="status" className="border-b px-3 py-2 text-xs text-muted-foreground">{term.length<2?"Escribe al menos 2 caracteres para buscar en todos los clientes.":!current?"Buscando clientes…":current.error?"No se pudo completar la búsqueda.":current.rows.length?`${current.rows.length} coincidencias${current.more?" · Afina la búsqueda":""}`:"No se encontraron clientes."}</div>
+      <div role="status" className="border-b px-3 py-2 text-xs text-muted-foreground">{!term?"Escribe el nombre o documento para buscar.":loading&&!rows.length?"Buscando clientes…":error&&!rows.length?"No se pudo completar la búsqueda.":rows.length?`${rows.length} coincidencias${rows.length===30||current?.more?" · Afina la búsqueda":""}`:"No se encontraron clientes."}</div>
       <div id={listId} role="listbox" aria-label="Resultados de clientes" className="max-h-64 divide-y overflow-y-auto overscroll-contain">
         {rows.map((customer,i)=><div key={customer.id} id={listId+"-"+i} role="option" aria-selected={value?.id===customer.id} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(customer)} onMouseMove={()=>setIndex(i)} className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm ${index===i?"bg-accent":"hover:bg-accent"}`}>
           <div className="min-w-0 flex-1"><p className="break-words font-medium">{customer.name}</p>{(customer.dni||customer.ruc)&&<p className="text-xs text-muted-foreground">{[customer.dni?"DNI "+customer.dni:"",customer.ruc?"RUC "+customer.ruc:""].filter(Boolean).join(" · ")}</p>}</div>{value?.id===customer.id&&<Check className="size-4 shrink-0"/>}
         </div>)}
       </div>
-      {current?.error&&<button type="button" className="px-3 py-2 text-sm underline" onClick={()=>{setResult(null);setRetry(n=>n+1);}}>Reintentar</button>}
+      {error&&<button type="button" className="px-3 py-2 text-sm underline" onClick={()=>{setResult(null);setRetry(n=>n+1);}}>Reintentar</button>}
     </div>}
     {value && <p className="text-xs text-muted-foreground">Cliente seleccionado: {value.name}{value.dni?" · DNI "+value.dni:""}</p>}
   </div>;

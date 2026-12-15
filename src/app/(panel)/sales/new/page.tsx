@@ -1,3 +1,5 @@
+import { SearchIndexProvider } from "@/components/search-index-provider";
+import { loadCommercialSearchIndex } from "@/modules/search/index.server";
 import { ModuleHeader } from "@/components/panel/module-header";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -10,9 +12,11 @@ export const dynamic = "force-dynamic";
 
 export default async function NewSalePage() {
   const actor = await requirePermission("sales.create");
-  const settings = await db.businessSettings.findUnique({ where: { id: "singleton" }, select: { requireDigitalReference: true } });
-
-  const general = await db.customer.findFirst({ where: { general: true, active: true, deletedAt: null }, select: customerSearchSelect });
+  const [settings,general,searchIndex]=await Promise.all([
+    db.businessSettings.findUnique({ where: { id: "singleton" }, select: { requireDigitalReference: true } }),
+    db.customer.findFirst({ where: { general: true, active: true, deletedAt: null }, select: customerSearchSelect }),
+    loadCommercialSearchIndex(true)
+  ]);
   const list = general ? [presentCustomer(general)] : [];
 
   return (
@@ -21,7 +25,7 @@ export default async function NewSalePage() {
 
       <Card className="panel-surface rounded-2xl border shadow-sm">
         <CardContent className="p-4 sm:p-6">
-          <ManualSaleForm customers={list} canCreateCustomer={actor.permissions.includes("customers.create")} requireDigitalReference={settings?.requireDigitalReference} />
+          <SearchIndexProvider index={searchIndex}><ManualSaleForm customers={list} canCreateCustomer={actor.permissions.includes("customers.create")} requireDigitalReference={settings?.requireDigitalReference} /></SearchIndexProvider>
         </CardContent>
       </Card>
     </div>

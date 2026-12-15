@@ -110,7 +110,7 @@ export function TransactionWizard({ kind, parties, canCreateCustomer, requireDig
       <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">{purchase?<div className="min-w-0 space-y-2"><Label htmlFor="party">{purchase ? "Proveedor" : "Cliente"}</Label>
       <Select value={partyId || undefined} onValueChange={setPartyId}><SelectTrigger id="party" className="w-full"><SelectValue placeholder="Seleccionar" /></SelectTrigger><SelectContent>{available.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div>:<CustomerPicker value={party?asCustomer(party):undefined} general={general?asCustomer(general):undefined} onSelect={selectCustomer}/>}
       {!purchase && canCreateCustomer && <Button type="button" variant="outline" className="sm:mt-7 sm:h-11" onClick={() => setCustomerDialog(true)}>Registrar cliente</Button>}</div>
-      {customerDialog && <CustomerQuickDialog onClose={() => setCustomerDialog(false)} onSelect={p => { selectCustomer(p); setCustomerDialog(false); }} />}
+      {customerDialog && <CustomerQuickDialog onClose={() => setCustomerDialog(false)} onSelect={p => { selectCustomer(p); setCustomerDialog(false); router.refresh(); }} />}
     </section>}
     {step === 1 && <section className="w-full min-w-0 space-y-4">
       <div className="space-y-1"><h2 className="text-lg font-semibold">Agrega los productos</h2><p className="text-sm text-muted-foreground">Busca los artículos que necesitas y ajusta sus cantidades.</p></div>

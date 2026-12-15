@@ -22,6 +22,12 @@ export async function GET(request: Request) {
     allowsDecimals: p.allowsDecimals, tracksExpiration: p.tracksExpiration, unit: p.unitOfMeasure.symbol, imageUrl: p.imageUrl, code: p.barcodes[0]?.code ?? null
   });
 
+  const selectedId=url.searchParams.get("id");
+  if(selectedId){
+    if(selectedId.length>128)return NextResponse.json({data:[]},{status:400});
+    const product=await db.product.findFirst({where:{...searchable,id:selectedId},include});
+    return NextResponse.json({data:product?[present(product)]:[]},{headers:{"Cache-Control":"private, no-store"}});
+  }
   let code = q;
   if (q.startsWith("{")) {
     try {
