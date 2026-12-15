@@ -6,11 +6,13 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 
 import { apiError, checkOrigin } from "@/lib/http";
+import { pdfText } from "@/lib/exports/pdf";
 import { AppError } from "@/lib/errors";
 import { LABEL_LAYOUTS, LABEL_PDF_FILENAME, MAX_LABEL_COPIES, MAX_LABELS_PER_PDF, labelRequestSchema, type LabelRequest } from "@/modules/products/labels";
 type LabelItem = { name: string; price: string; sku: string; code: string };
 
 function fitText(text: string, font: PDFFont, size: number, maxWidth: number) {
+  text = pdfText(text,font).replace(/\n/g," ");
   if (font.widthOfTextAtSize(text, size) <= maxWidth) return text;
   const suffix = "...";
   let value = text;
@@ -70,6 +72,7 @@ async function generatePdf({ mode, perPage, products: selected }: LabelRequest) 
   const cols = perPage === 12 ? 3 : perPage === 24 ? 4 : 5;
   const rows = perPage === 12 ? 4 : perPage === 24 ? 6 : 8;
   const doc = await PDFDocument.create();
+  doc.setTitle("Etiquetas de productos"); doc.setAuthor("Minimarket Don Lucho");
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const PW = 595.28;
@@ -105,28 +108,29 @@ async function generatePdf({ mode, perPage, products: selected }: LabelRequest) 
       const codeBottom = contentBottom + style.footer;
       const codeH = Math.max(10, codeTop - codeBottom);
 
-      page.drawRectangle({ x, y, width: cw, height: ch, color: rgb(1, 1, 1), borderColor: rgb(0.82, 0.82, 0.82), borderWidth: 0.6 });
+      page.drawRectangle({ x, y, width: cw, height: ch, color: rgb(1, 1, 1), borderColor: rgb(0.76, 0.76, 0.78), borderWidth: 0.5 });
 
+      page.drawRectangle({x:contentX,y:contentTop-2,width:Math.min(contentW,18),height:1.2,color:rgb(.15,.15,.17)});
       const name = fitText(item.name.trim(), bold, style.name, contentW);
-      page.drawText(name, { x: contentX, y: contentTop - style.name, size: style.name, font: bold, color: rgb(0.08, 0.08, 0.08) });
+      page.drawText(name, { x: contentX, y: contentTop - style.name - 4, size: style.name, font: bold, color: rgb(0.08, 0.08, 0.08) });
 
       const priceText = `S/ ${Number(item.price).toFixed(2)}`;
-      page.drawText(priceText, { x: contentX, y: contentTop - style.name - style.price - 5, size: style.price, font: bold, color: rgb(0.03, 0.03, 0.03) });
+      page.drawText(priceText, { x: contentX, y: contentTop - style.name - style.price - 7, size: style.price, font: bold, color: rgb(0.03, 0.03, 0.03) });
 
-      const sku = fitText(item.sku, font, style.sku, contentW);
+      const sku = fitText("SKU "+item.sku, font, style.sku, contentW);
       page.drawText(sku, { x: contentX, y: headerBottom + 4, size: style.sku, font, color: rgb(0.42, 0.42, 0.42) });
       page.drawLine({ start: { x: contentX, y: headerBottom }, end: { x: contentX + contentW, y: headerBottom }, thickness: 0.45, color: rgb(0.9, 0.9, 0.9) });
 
       try {
         if (mode === "qr") {
-          const qrBuffer = await QRCode.toBuffer(JSON.stringify({ sku: item.sku }), { width: 260, margin: 0, errorCorrectionLevel: "M" });
+          const qrBuffer = await QRCode.toBuffer(JSON.stringify({ sku: item.sku }), { width: 260, margin: 4, errorCorrectionLevel: "M" });
           const qr = await doc.embedPng(qrBuffer);
           const side = Math.min(contentW, codeH) * 0.88;
           page.drawImage(qr, { x: contentX + (contentW - side) / 2, y: codeBottom + (codeH - side) / 2, width: side, height: side });
         }
 
         if (mode === "barcode") {
-          const buffer = await bwipjs.toBuffer({ bcid: "code128", text: item.code.slice(0, 40), scale: 3, height: 10, includetext: false });
+          const buffer = await bwipjs.toBuffer({ bcid: "code128", text: item.code, scale: 3, height: 10, includetext: false });
           const barcode = await doc.embedPng(buffer);
           const maxW = contentW * 0.94;
           const maxH = codeH * 0.64;
@@ -143,9 +147,9 @@ async function generatePdf({ mode, perPage, products: selected }: LabelRequest) 
         }
 
         if (mode === "both") {
-          const qrBuffer = await QRCode.toBuffer(JSON.stringify({ sku: item.sku }), { width: 240, margin: 0, errorCorrectionLevel: "M" });
+          const qrBuffer = await QRCode.toBuffer(JSON.stringify({ sku: item.sku }), { width: 240, margin: 4, errorCorrectionLevel: "M" });
           const qr = await doc.embedPng(qrBuffer);
-          const barcodeBuffer = await bwipjs.toBuffer({ bcid: "code128", text: item.code.slice(0, 40), scale: 3, height: 9, includetext: false });
+          const barcodeBuffer = await bwipjs.toBuffer({ bcid: "code128", text: item.code, scale: 3, height: 9, includetext: false });
           const barcode = await doc.embedPng(barcodeBuffer);
 
           const qrAreaW = contentW * 0.36;
@@ -173,7 +177,7 @@ async function generatePdf({ mode, perPage, products: selected }: LabelRequest) 
       }
     }
 
-    page.drawText(`Minimarket Don Lucho · Página ${pageIndex + 1}`, { x: margin, y: 6, size: 6, font, color: rgb(0.58, 0.58, 0.58) });
+    page.drawText(`Minimarket Don Lucho · Página ${pageIndex + 1} de ${Math.ceil(items.length/perPage)}`, { x: margin, y: 6, size: 6, font, color: rgb(0.58, 0.58, 0.58) });
   }
 
   const bytes = await doc.save();

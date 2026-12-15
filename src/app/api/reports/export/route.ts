@@ -1,6 +1,7 @@
 import { displayLabel } from "@/lib/display-labels";
-import ExcelJS from "exceljs";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { createExportWorkbook, styleExportSheet, addExportSummary, csvExport } from "@/lib/exports/spreadsheet";
+import { exportColumn } from "@/lib/exports/design";
+import { reportPdf } from "@/lib/exports/pdf";
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -8,6 +9,7 @@ import { db } from "@/lib/db";
 export async function GET(request:Request){
   await requirePermission("reports.sales");
   const params=new URL(request.url).searchParams;const format=params.get("format")??"xlsx",type=params.get("type")??"sales";const from=params.get("from")?new Date(`${params.get("from")}T00:00:00`):new Date(new Date().getFullYear(),new Date().getMonth(),1);const to=params.get("to")?new Date(`${params.get("to")}T23:59:59.999`):new Date();
+  if(!["xlsx","csv","pdf"].includes(format)||!Number.isFinite(from.getTime())||!Number.isFinite(to.getTime())||from>to)return NextResponse.json({success:false,message:"Formato o período inválido."},{status:400});
   const reportNames: Record<string,string> = {sales:"Ventas",inventory:"Inventario",products:"Productos",customers:"Clientes",debtors:"Deudores",purchases:"Compras",expenses:"Gastos",cash:"Caja"};
   let headers:string[]=[];let rows:(string|number)[][]=[];
   if(type==="sales"){const data=await db.sale.findMany({where:{createdAt:{gte:from,lte:to},status:{not:"CANCELLED"}},include:{customer:true,user:true},orderBy:{createdAt:"asc"},take:10000});headers=["Código","Fecha","Cliente","Cajero","Total","Estado"];rows=data.map(s=>[s.code,s.createdAt.toISOString(),s.customer.legalName||`${s.customer.firstName??""} ${s.customer.lastName??""}`.trim(),s.user.name,s.total.toString(),displayLabel(s.status)])}
@@ -19,11 +21,16 @@ export async function GET(request:Request){
   else if(type==="cash"){const data=await db.cashMovement.findMany({where:{createdAt:{gte:from,lte:to}},include:{user:true},orderBy:{createdAt:"asc"},take:10000});headers=["Fecha","Tipo","Método","Descripción","Monto","Usuario"];rows=data.map(x=>[x.createdAt.toISOString(),displayLabel(x.type),displayLabel(x.paymentMethod),x.description??"",x.amount.toString(),x.user.name])}
   else return NextResponse.json({success:false,message:"Tipo de reporte inválido."},{status:400});
 
-  if(format==="xlsx"||format==="csv"){
-    const wb=new ExcelJS.Workbook(),sheet=wb.addWorksheet(reportNames[type]);sheet.columns=headers.map((header,index)=>({header,key:String(index),width:24}));rows.forEach(row=>sheet.addRow(Object.fromEntries(row.map((value,index)=>[String(index),value]))));sheet.getRow(1).font={bold:true,color:{argb:"FFFFFFFF"}};sheet.getRow(1).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF166534"}};const data=format==="csv"?await wb.csv.writeBuffer():await wb.xlsx.writeBuffer();return new NextResponse(Buffer.from(data),{headers:{"content-type":format==="csv"?"text/csv":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","content-disposition":`attachment; filename=reporte-${type}.${format}`}})
+  const columns=headers.map(exportColumn),title="Reporte de "+reportNames[type];
+  const context=["sales","purchases","expenses","cash"].includes(type)?`Período: ${from.toISOString().slice(0,10)} al ${to.toISOString().slice(0,10)}`:"Consulta del catálogo al momento de la descarga";
+  const send=(data:Uint8Array,mime:string)=>new NextResponse(Buffer.from(data),{headers:{"content-type":mime,"content-disposition":`attachment; filename="reporte-${type}.${format}"`,"cache-control":"private, no-store"}});
+  if(format==="csv")return send(csvExport(columns,rows),"text/csv; charset=utf-8");
+  if(format==="xlsx"){
+    const wb=createExportWorkbook(title),sheet=wb.addWorksheet(reportNames[type]);
+    sheet.columns=headers.map((header,index)=>({header,key:String(index)}));rows.forEach(row=>sheet.addRow(row));
+    styleExportSheet(sheet,title,columns);addExportSummary(wb,title,rows.length,context+(columns.some(c=>c.kind==="date")?" · Fechas en hora de Lima":""),10000);
+    return send(Buffer.from(await wb.xlsx.writeBuffer()),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   }
-  if(format==="pdf"){
-    const pdf=await PDFDocument.create(),page=pdf.addPage([842,595]),font=await pdf.embedFont(StandardFonts.Helvetica);page.drawText(`Reporte ${reportNames[type]} - Minimarket Don Lucho`,{x:32,y:560,size:14,font});let y=535;page.drawText(headers.join(" | ").slice(0,135),{x:32,y,size:7,font});y-=14;for(const row of rows.slice(0,35)){page.drawText(row.join(" | ").slice(0,145),{x:32,y,size:7,font});y-=14}const data=await pdf.save();return new NextResponse(Buffer.from(data),{headers:{"content-type":"application/pdf","content-disposition":`attachment; filename=reporte-${type}.pdf`}})
-  }
+  if(format==="pdf")return send(await reportPdf(title,columns,rows,context),"application/pdf");
   return NextResponse.json({success:false,message:"Formato inválido."},{status:400});
 }
