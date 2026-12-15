@@ -1,3 +1,4 @@
+import { displayLabel } from "@/lib/display-labels";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { OperationForm } from "@/components/operation-form";
@@ -6,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { dateTime, money } from "@/lib/utils";
-import { PAYMENT_LABELS } from "@/lib/payment-methods";
 import { CircleDollarSign } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -71,7 +71,7 @@ export default async function ExpensesPage() {
                     <TableCell className="pl-6 whitespace-nowrap text-muted-foreground">{dateTime(e.createdAt)}</TableCell>
                     <TableCell><Badge variant="secondary" className="font-normal">{e.category.name}</Badge></TableCell>
                     <TableCell className="max-w-72 truncate">{e.description}</TableCell>
-                    <TableCell className="text-muted-foreground">{PAYMENT_LABELS[e.paymentMethod] ?? e.paymentMethod}</TableCell>
+                    <TableCell className="text-muted-foreground">{displayLabel(e.paymentMethod)}</TableCell>
                     <TableCell className="text-right font-medium">{money(Number(e.amount))}</TableCell>
                     <TableCell className="pr-6 text-muted-foreground">{e.user.name}</TableCell>
                   </TableRow>

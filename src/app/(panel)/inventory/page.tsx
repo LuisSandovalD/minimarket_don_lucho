@@ -1,3 +1,4 @@
+import { displayLabel } from "@/lib/display-labels";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dateTime } from "@/lib/utils";
@@ -81,7 +82,7 @@ export default async function InventoryPage() {
                           variant="secondary"
                           className={TONES[x.type] ?? "font-normal"}
                         >
-                          {x.type}
+                          {displayLabel(x.type)}
                         </Badge>
                       </TableCell>
 

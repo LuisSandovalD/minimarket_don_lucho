@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
+import { Button } from "@/components/ui/button";
+import { auditPagination, auditPageLinks } from "@/modules/audit/pagination";
 import { requirePermission } from "@/lib/auth";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Activity, Database, ShieldCheck } from "lucide-react";
+import { Activity, Database, ShieldCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { presentAuditEvent, type AuditTone } from "@/modules/audit/presentation";
 
 export const dynamic = "force-dynamic";
@@ -19,14 +22,19 @@ const actionColors: Record<AuditTone, string> = {
     warning: "bg-yellow-100 text-yellow-900 dark:bg-yellow-950 dark:text-yellow-200"
 };
 
-export default async function AuditPage() {
+export default async function AuditPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
     await requirePermission("audit.view");
 
+    const { page: requested } = await searchParams;
+    const total = await db.auditLog.count();
+    const { page, totalPages, skip, take, first, last } = auditPagination(requested, total);
     const rows = await db.auditLog.findMany({
-        include: { user: true },
-        orderBy: { createdAt: "desc" },
-        take: 200
+        select: { id: true, createdAt: true, module: true, action: true, resource: true, ip: true, user: { select: { name: true, roles: { select: { role: { select: { name: true, active: true } } } } } } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip, take
     });
+    const pages = auditPageLinks(page, totalPages);
+    const href = (p: number) => `/audit?page=${p}`;
 
     const initials = (name?: string | null) =>
         name?.split(" ").filter(Boolean).slice(0, 2).map(x => x[0]).join("").toUpperCase() || "S";
@@ -44,7 +52,7 @@ export default async function AuditPage() {
                     </div>
 
                     <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-normal">
-                        {rows.length} registros recientes
+                        {total.toLocaleString("es-PE")} registros
                     </Badge>
                 </div>
 
@@ -55,7 +63,7 @@ export default async function AuditPage() {
                                 <Activity className="size-4 text-muted-foreground" />
                                 Actividad del sistema
                             </CardTitle>
-                            <CardDescription>Últimos 200 eventos registrados por usuarios y procesos internos.</CardDescription>
+                            <CardDescription>Historial de eventos registrados por usuarios y procesos internos.</CardDescription>
                         </div>
                     </CardHeader>
 
@@ -92,7 +100,7 @@ export default async function AuditPage() {
 
                                                         <div className="min-w-0">
                                                             <p className="truncate text-sm font-medium">{row.user?.name || "Sistema"}</p>
-                                                            <p className="text-xs text-muted-foreground">{row.user ? "Usuario" : "Proceso interno"}</p>
+                                                            <p className="max-w-52 whitespace-normal break-words text-xs text-muted-foreground">{row.user ? row.user.roles.map(({role})=>role.name + (role.active ? "" : " (inactivo)")).join(", ") || "Sin rol asignado" : "Proceso interno"}</p>
                                                         </div>
                                                     </div>
                                                 </TableCell>
@@ -142,7 +150,16 @@ export default async function AuditPage() {
                             <ScrollBar orientation="horizontal" />
                         </ScrollArea>
                     </CardContent>
+                    <div className="flex flex-col gap-3 border-t px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+                        <p className="text-xs text-muted-foreground">Mostrando {first}–{last} de {total} registros · Página {page} de {totalPages}</p>
+                        {totalPages>1&&<nav aria-label="Paginación de auditoría" className="flex flex-wrap items-center gap-2">
+                            {page>1?<Button variant="outline" size="sm" asChild><Link href={href(page-1)}><ChevronLeft/>Anterior</Link></Button>:<Button variant="outline" size="sm" disabled><ChevronLeft/>Anterior</Button>}
+                            {pages.map((p,i)=><div key={p} className="flex items-center gap-1">{i>0&&p-pages[i-1]>1&&<span className="text-xs text-muted-foreground">…</span>}{p===page?<Button size="sm" aria-current="page" disabled>{p}</Button>:<Button asChild size="sm" variant="ghost"><Link href={href(p)} aria-label={`Ir a página ${p}`}>{p}</Link></Button>}</div>)}
+                            {page<totalPages?<Button variant="outline" size="sm" asChild><Link href={href(page+1)}>Siguiente<ChevronRight/></Link></Button>:<Button variant="outline" size="sm" disabled>Siguiente<ChevronRight/></Button>}
+                        </nav>}
+                    </div>
                 </Card>
+                <p className="text-xs text-muted-foreground">Se muestran los roles asignados actualmente a cada usuario, no necesariamente los que tenía al realizar la acción.</p>
             </div>
         </TooltipProvider>
     );
