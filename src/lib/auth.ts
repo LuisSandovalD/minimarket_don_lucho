@@ -4,6 +4,11 @@ import argon2 from "argon2";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
+import { DEVICE_COOKIE, privateAccessAllowed } from "@/lib/private-access";
+
+export async function assertPrivateAccess() {
+  if (!privateAccessAllowed(await headers(), (await cookies()).get(DEVICE_COOKIE)?.value)) throw new AppError("PRIVATE_ACCESS", "Acceso restringido.", 403);
+}
 
 const COOKIE = "mdl_session";
 const DAYS = 7;
@@ -15,6 +20,7 @@ export const hashPassword = (password: string) => argon2.hash(password, { type: 
 export const verifyPassword = (hash: string, password: string) => argon2.verify(hash, password);
 
 export async function createSession(userId: string) {
+  await assertPrivateAccess();
   const token = createToken();
   const headerStore = await headers();
   const now = new Date();
@@ -37,7 +43,9 @@ export async function destroySession() {
 }
 
 export async function getSessionUser() {
-  const token = (await cookies()).get(COOKIE)?.value;
+  const cookieStore = await cookies();
+  if (!privateAccessAllowed(await headers(), cookieStore.get(DEVICE_COOKIE)?.value)) return null;
+  const token = cookieStore.get(COOKIE)?.value;
   if (!token) return null;
   const session = await db.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: { include: { roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } } } } } });
   if (!session || session.expiresAt <= new Date() || !session.user.active || session.user.deletedAt) return null;

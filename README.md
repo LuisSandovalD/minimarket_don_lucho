@@ -74,3 +74,8 @@ La base, autenticación, RBAC, catálogo, stock inicial/Kardex, importación, ca
 3. Prueba una venta fiada por separado y revisa cómo queda registrada en la cuenta del cliente y en auditoría.
 
 Usa una base de datos de desarrollo y productos ficticios para la demostración.
+
+
+## Acceso privado
+
+Consulta [la guía de configuración de red y navegadores autorizados](docs/acceso-privado.md). El modo privado está desactivado por defecto hasta configurar Vercel.

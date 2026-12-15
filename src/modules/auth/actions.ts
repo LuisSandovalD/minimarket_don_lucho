@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { createSession, createToken, destroySession, hashPassword, hashToken, verifyPassword } from "@/lib/auth";
+import { assertPrivateAccess, createSession, createToken, destroySession, hashPassword, hashToken, verifyPassword } from "@/lib/auth";
 import { failure, type ActionResult, AppError } from "@/lib/errors";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
@@ -13,6 +13,7 @@ const invalidLogin = { success: false, code: "INVALID_CREDENTIALS", message: "Co
 
 export async function loginAction(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
+    await assertPrivateAccess();
     const input = loginSchema.parse(Object.fromEntries(formData));
     const address = await clientIp();
     await Promise.all([rateLimit("login-account", input.email, 10, 900), rateLimit("login-ip", address, 30, 900)]);
@@ -42,6 +43,7 @@ export async function logoutAction() { await destroySession(); redirect("/login"
 
 export async function forgotPasswordAction(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
+    await assertPrivateAccess();
     const { email } = forgotSchema.parse(Object.fromEntries(formData));
     const address = await clientIp();
     await Promise.all([rateLimit("forgot-account", email, 3, 3600), rateLimit("forgot-ip", address, 10, 3600)]);
@@ -60,6 +62,7 @@ export async function forgotPasswordAction(_: ActionResult | null, formData: For
 
 export async function resetPasswordAction(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
+    await assertPrivateAccess();
     const input = resetSchema.parse(Object.fromEntries(formData));
     const tokenHash = hashToken(input.token);
     const address = await clientIp();

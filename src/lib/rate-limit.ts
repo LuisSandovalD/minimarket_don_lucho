@@ -2,11 +2,12 @@ import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { db } from "./db";
 import { AppError } from "./errors";
+import { trustedVercelIp } from "./private-access";
 
 type HeaderReader = { get(name: string): string | null };
 
 export function clientIpFromHeaders(h: HeaderReader) {
-  return h.get("x-real-ip")?.trim() || h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  return trustedVercelIp(h, process.env) ?? "unknown";
 }
 
 export async function clientIp() {
