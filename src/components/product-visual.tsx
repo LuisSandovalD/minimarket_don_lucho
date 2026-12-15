@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { ImageIcon, Search, Check } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ImageIcon, Search, Check, X, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/utils";
@@ -34,50 +34,48 @@ export function ProductImage({ src, alt, className }: { src?: string | null; alt
 
 export function ProductPicker({ value, onSelect, disabled, placeholder = "Seleccionar producto" }: { value?: string; onSelect: (product: ProductVisualRow) => void; disabled?: boolean; placeholder?: string }) {
   const [query, setQuery] = useState("");
-  const [rows, setRows] = useState<ProductVisualRow[]>([]);
-  const [loading, setLoading] = useState(false);
-  const selected = useMemo(() => rows.find(x => x.id === value), [rows, value]);
+  const [result, setResult] = useState<{ query: string; rows: ProductVisualRow[]; error?: boolean } | null>(null);
+  const [retry, setRetry] = useState(0);
+  const term = query.trim();
+  const current = result?.query === term ? result : null;
+  const rows = current?.rows ?? [];
 
   useEffect(() => {
+    if (!term || disabled) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      setLoading(true);
       try {
-        const r = await fetch(`/api/products/search?q=${encodeURIComponent(query)}&limit=30`, { signal: controller.signal });
-        if (!r.ok) return;
-        const j = await r.json();
-        setRows(j.data ?? []);
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === "AbortError")) setRows([]);
-      } finally {
-        setLoading(false);
+        const r = await fetch(`/api/products/search?q=${encodeURIComponent(term)}&limit=30&smart=1`, { signal: controller.signal });
+        if (!r.ok) throw new Error("search");
+        const data = await r.json();
+        if (!controller.signal.aborted) setResult({ query: term, rows: data.data ?? [] });
+      } catch {
+        if (!controller.signal.aborted) setResult({ query: term, rows: [], error: true });
       }
-    }, query ? 180 : 0);
+    }, 220);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [query]);
+  }, [term, disabled, retry]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={query} onChange={e => setQuery(e.target.value)} disabled={disabled} placeholder={placeholder} className="h-11 border-0 bg-muted/40 pl-9 shadow-sm" />
+        <Input aria-label="Buscar productos" value={query} onChange={e => { if (e.target.value.trim() !== term) setResult(null); setQuery(e.target.value); }} disabled={disabled} maxLength={120} placeholder={placeholder} className="h-11 bg-muted/30 pr-10 pl-9" />
+        {query && <button type="button" aria-label="Limpiar búsqueda" disabled={disabled} onClick={() => { setQuery(""); setResult(null); }} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-accent"><X className="size-4" /></button>}
       </div>
-      {selected && !query && (
-        <div className="flex items-center gap-3 rounded-2xl bg-primary/5 p-3 shadow-sm">
-          <ProductImage src={selected.imageUrl} alt={selected.name} className="size-14 rounded-xl" />
-          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{selected.name}</p><p className="text-xs text-muted-foreground">{selected.sku} · Stock {selected.stock} {selected.unit}</p></div>
-          <Check className="size-4 text-primary" />
-        </div>
-      )}
-      <div className="max-h-80 space-y-1 overflow-y-auto rounded-2xl bg-popover p-1 shadow-xl">
-        {loading ? <div className="px-3 py-5 text-center text-sm text-muted-foreground">Buscando productos…</div> : rows.length ? rows.map(product => (
-          <button type="button" key={product.id} onClick={() => { onSelect(product); setQuery(""); }} disabled={disabled} className={cn("flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition hover:bg-accent", value === product.id && "bg-accent") }>
-            <ProductImage src={product.imageUrl} alt={product.name} className="size-14 rounded-xl" />
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{product.name}</p><p className="truncate text-xs text-muted-foreground">{product.sku}{product.code ? ` · ${product.code}` : ""}</p><p className="mt-0.5 text-xs text-muted-foreground">Stock {product.stock} {product.unit}</p></div>
-            <div className="shrink-0 text-right"><p className="text-sm font-semibold">{money(product.price)}</p>{value === product.id && <Check className="ml-auto mt-1 size-4 text-primary" />}</div>
-          </button>
-        )) : <div className="px-3 py-5 text-center text-sm text-muted-foreground">No se encontraron productos.</div>}
-      </div>
+      {!term ? <p className="text-xs text-muted-foreground">Escribe un nombre, SKU o código de barras para buscar.</p> :
+        <div className="overflow-hidden rounded-xl border bg-card">
+          <div role="status" className="border-b px-3 py-2 text-xs text-muted-foreground">{!current ? "Buscando productos…" : current.error ? "No se pudo completar la búsqueda." : rows.length ? `${rows.length} ${rows.length === 1 ? "resultado" : "resultados"}${rows.length === 30 ? " · Afina la búsqueda para ver otros productos" : ""}` : "Sin coincidencias"}</div>
+          {current?.error ? <button type="button" className="m-3 text-sm underline" onClick={() => { setResult(null); setRetry(n => n + 1); }}>Reintentar</button> : current && !rows.length ? <p className="p-4 text-sm text-muted-foreground">Prueba otro nombre o código.</p> :
+            <div className="max-h-72 divide-y overflow-y-auto">{rows.map(product => (
+              <button type="button" key={product.id} onClick={() => onSelect(product)} disabled={disabled} className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-accent", value === product.id && "bg-muted")}>
+                <ProductImage src={product.imageUrl} alt={product.name} className="size-10 rounded-lg" />
+                <div className="min-w-0 flex-1"><p className="text-sm font-medium">{product.name}</p><p className="text-xs text-muted-foreground">{product.sku}{product.code && product.code !== product.sku ? ` · ${product.code}` : ""} · Stock ${product.stock} ${product.unit}</p></div>
+                <span className="shrink-0 text-sm font-medium tabular-nums">{money(product.price)}</span>
+                {value === product.id ? <Check className="size-4 shrink-0" /> : <Plus className="size-4 shrink-0 text-muted-foreground" />}
+              </button>
+            ))}</div>}
+        </div>}
     </div>
   );
 }

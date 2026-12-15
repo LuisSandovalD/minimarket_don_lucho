@@ -101,37 +101,38 @@ export function TransactionWizard({ kind, parties, canCreateCustomer, requireDig
 
   return <div className="space-y-6">
     <Stepper steps={steps} step={step} />
-    {step === 0 && <section className="max-w-xl space-y-4">
-      <h2 className="font-semibold">{purchase ? "Selecciona el proveedor" : "Selecciona el cliente"}</h2>
+    {step === 0 && <section className="mx-auto w-full max-w-2xl space-y-4 py-2">
+      <div className="space-y-1"><h2 className="text-lg font-semibold">{purchase ? "Selecciona el proveedor" : "Selecciona el cliente"}</h2><p className="text-sm text-muted-foreground">{purchase ? "Indica quién suministra la mercadería." : "Elige un cliente existente o registra uno nuevo."}</p></div>
       <Label htmlFor="party">{purchase ? "Proveedor" : "Cliente"}</Label>
       <Select value={partyId || undefined} onValueChange={setPartyId}><SelectTrigger id="party" className="w-full"><SelectValue placeholder="Seleccionar" /></SelectTrigger><SelectContent>{available.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>
       {!purchase && canCreateCustomer && <Button type="button" variant="outline" onClick={() => setCustomerDialog(true)}>Registrar cliente</Button>}
       {customerDialog && <CustomerQuickDialog onClose={() => setCustomerDialog(false)} onSelect={p => { setAdded(a => [p, ...a.filter(v => v.id !== p.id)]); setPartyId(p.id); setCustomerDialog(false); }} />}
     </section>}
     {step === 1 && <section className="space-y-4">
-      <h2 className="font-semibold">Agrega los productos</h2>
-      <ProductPicker onSelect={add} placeholder="Buscar por nombre, SKU o código…" />
-      <div className="space-y-3">{lines.map(line => <div key={line.product.id} className="space-y-3 rounded-xl border p-4">
+      <div className="space-y-1"><h2 className="text-lg font-semibold">Agrega los productos</h2><p className="text-sm text-muted-foreground">Busca los artículos que necesitas y ajusta sus cantidades.</p></div>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"><div className="min-w-0 space-y-3 rounded-xl border p-4"><h3 className="text-sm font-medium">Buscar producto</h3><ProductPicker onSelect={add} placeholder="Buscar por nombre, SKU o código…" /></div>
+      <div className="min-w-0 space-y-3 rounded-xl border p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Productos seleccionados</h3>{lines.length>0&&<span className="text-xs text-muted-foreground">{lines.length}</span>}</div>{lines.map(line => <div key={line.product.id} className="space-y-3 rounded-lg bg-muted/30 p-3">
         <div className="flex items-center gap-3"><ProductImage src={line.product.imageUrl} alt={line.product.name} className="size-14" /><div className="min-w-0 flex-1"><p className="text-sm font-medium">{line.product.name}</p><p className="text-xs text-muted-foreground">{line.product.sku} · Stock {line.product.stock}</p></div><Button type="button" variant="ghost" size="icon" aria-label={"Quitar " + line.product.name} onClick={() => setLines(ls => ls.filter(l => l.product.id !== line.product.id))}><Trash2 /></Button></div>
         <div className="grid gap-3 sm:grid-cols-3"><label className="space-y-1 text-sm">Cantidad<Input type="number" min="0.0001" step="0.0001" value={line.quantity} onChange={e => update(line.product.id, { quantity: Number(e.target.value) })} /></label><label className="space-y-1 text-sm">{purchase ? "Costo unitario" : "Precio unitario"}<Input type="number" min="0.0001" step={purchase ? "0.01" : "0.0001"} value={line.price} onChange={e => update(line.product.id, { price: Number(e.target.value) })} /></label><div className="space-y-1"><p className="text-xs text-muted-foreground">Subtotal</p><p className="font-semibold">{money(saleTotal([{ quantity: line.quantity, unitPrice: line.price }]))}</p></div></div>
         {purchase && <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm">Lote{line.product.tracksExpiration ? " *" : " (opcional)"}<Input maxLength={100} value={line.batch} onChange={e => update(line.product.id, { batch: e.target.value })} /></label><label className="space-y-1 text-sm">Vencimiento{line.product.tracksExpiration ? " *" : " (opcional)"}<Input type="date" value={line.expiresAt} onChange={e => update(line.product.id, { expiresAt: e.target.value })} /></label></div>}
-      </div>)}</div>
-      {!lines.length && <p className="rounded-xl border p-5 text-center text-sm text-muted-foreground">Aún no hay productos seleccionados.</p>}
+      </div>)}
+      {!lines.length && <p className="py-5 text-center text-sm text-muted-foreground">Aún no hay productos seleccionados.</p>}
+      </div></div>
     </section>}
-    {step === 2 && <section className="max-w-xl space-y-4">
-      <h2 className="font-semibold">Método de pago</h2>
+    {step === 2 && <section className="mx-auto w-full max-w-2xl space-y-4 py-2">
+      <div className="space-y-1"><h2 className="text-lg font-semibold">Método de pago</h2><p className="text-sm text-muted-foreground">Selecciona cómo se realizará el pago.</p></div>
       <Select value={method} onValueChange={setMethod}><SelectTrigger aria-label="Método de pago" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{PAYMENT_METHODS.filter(m => !purchase || m !== "CREDIT").map(m => <SelectItem key={m} value={m}>{PAYMENT_LABELS[m]}</SelectItem>)}</SelectContent></Select>
       {purchase && <label className="space-y-2 text-sm">Motivo<Input value={reason} maxLength={1000} onChange={e => setReason(e.target.value)} /></label>}
       {!purchase && digital && <label className="space-y-2 text-sm">Referencia {requireDigitalReference ? "*" : "(opcional)"}<Input maxLength={100} value={reference} onChange={e => setReference(e.target.value)} /></label>}
       {!purchase && method === "CASH" && <><label className="space-y-2 text-sm">Efectivo recibido<Input type="number" min={total} step="0.01" placeholder={String(total)} value={received} onChange={e => setReceived(e.target.value)} /></label><p className="text-sm text-muted-foreground">Vuelto: {money(Math.max(0, Number(received || total) - total))}</p></>}
     </section>}
     {step === 3 && <section className="space-y-4">
-      <h2 className="font-semibold">Revisa antes de confirmar</h2>
-      <dl className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">{purchase ? "Proveedor" : "Cliente"}</dt><dd className="font-medium">{party?.name}</dd></div><div><dt className="text-xs text-muted-foreground">Pago</dt><dd className="font-medium">{PAYMENT_LABELS[method]}</dd></div>{purchase && <div><dt className="text-xs text-muted-foreground">Motivo</dt><dd>{reason}</dd></div>}{!purchase && digital && reference && <div><dt className="text-xs text-muted-foreground">Referencia</dt><dd>{reference}</dd></div>}</dl>
+      <h2 className="text-lg font-semibold">Revisa antes de confirmar</h2>
+      <dl className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">{purchase ? "Proveedor" : "Cliente"}</dt><dd className="font-medium">{party?.name}</dd></div><div><dt className="text-xs text-muted-foreground">Pago</dt><dd className="font-medium">{PAYMENT_LABELS[method]}</dd></div>{purchase && <div><dt className="text-xs text-muted-foreground">Motivo</dt><dd>{reason}</dd></div>}{!purchase && method === "CASH" && <><div><dt className="text-xs text-muted-foreground">Efectivo recibido</dt><dd>{money(Number(received || total))}</dd></div><div><dt className="text-xs text-muted-foreground">Vuelto</dt><dd>{money(Math.max(0, Number(received || total) - total))}</dd></div></>}{!purchase && digital && reference && <div><dt className="text-xs text-muted-foreground">Referencia</dt><dd>{reference}</dd></div>}</dl>
       <ul className="divide-y rounded-xl border px-4">{lines.map(l => <li key={l.product.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-medium">{l.product.name}</p><p className="text-xs text-muted-foreground">{l.quantity} × {money(l.price)}{l.batch ? " · Lote " + l.batch : ""}{l.expiresAt ? " · Vence " + l.expiresAt : ""}</p></div><p className="shrink-0 font-medium">{money(saleTotal([{ quantity: l.quantity, unitPrice: l.price }]))}</p></li>)}</ul>
       <p className="text-xs text-muted-foreground">El inventario, la caja y los registros se actualizarán solo después de confirmar.</p>
     </section>}
-    <div className="flex items-center justify-between rounded-xl bg-muted/40 p-4"><span className="text-sm text-muted-foreground">{lines.length} productos · Total</span><strong className="text-xl tabular-nums">{money(total)}</strong></div>
+    {step > 0 && lines.length > 0 && <div className="flex items-center justify-between rounded-xl border bg-muted/25 p-4"><span className="text-sm text-muted-foreground">{step === 1 ? `${lines.length} ${lines.length === 1 ? "producto" : "productos"} · Total` : "Total a pagar"}</span><strong className="text-xl tabular-nums">{money(total)}</strong></div>}
     {error && <p role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
     <StepActions step={step} steps={steps.length} back={() => { setError(""); setStep(s => s - 1); }} next={next} pending={pending || done} finalLabel={purchase ? "Confirmar compra" : "Confirmar venta"} onFinish={() => void submit()} />
   </div>;

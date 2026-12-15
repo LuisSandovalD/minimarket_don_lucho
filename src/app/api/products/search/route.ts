@@ -2,6 +2,7 @@ import { type Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { rankProducts } from "@/modules/products/search";
 
 export async function GET(request: Request) {
   const user = await requireUser();
@@ -66,6 +67,8 @@ export async function GET(request: Request) {
     return NextResponse.json(result);
   }
 
+  if (!q && (url.searchParams.get("smart") === "1" || url.searchParams.get("exact") === "1")) return NextResponse.json({ data: [] });
+
   if (!q) {
     const all = await db.product.findMany({ where: searchable, include, take: limit, orderBy });
     return NextResponse.json({ data: all.map(present) });
@@ -79,6 +82,20 @@ export async function GET(request: Request) {
   });
 
   if (exact.length || url.searchParams.get("exact") === "1") return NextResponse.json({ data: exact.map(present) });
+
+  if (url.searchParams.get("smart") === "1") {
+    if (q.length > 120) return NextResponse.json({ data: [] });
+    // Only fetch lightweight search fields; rank across the full active catalog.
+    const candidates = await db.product.findMany({
+      where: searchable,
+      select: { id: true, name: true, shortName: true, sku: true, barcodes: { select: { code: true } } }
+    });
+    const ids = rankProducts(q, candidates, limit).map(p => p.id);
+    if (!ids.length) return NextResponse.json({ data: [] });
+    const matches = await db.product.findMany({ where: { ...searchable, id: { in: ids } }, include });
+    const byId = new Map(matches.map(p => [p.id, p]));
+    return NextResponse.json({ data: ids.flatMap(id => { const product = byId.get(id); return product ? [present(product)] : []; }) }, { headers: { "Cache-Control": "no-store" } });
+  }
 
   const products = await db.product.findMany({
     where: { ...searchable, OR: textFilters }, include, take: limit, orderBy

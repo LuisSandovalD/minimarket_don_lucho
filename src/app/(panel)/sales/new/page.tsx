@@ -1,10 +1,8 @@
-import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ManualSaleForm } from "@/components/manual-sale-form";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, ShoppingCart } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +36,6 @@ export default async function NewSalePage() {
           </p>
         </div>
 
-        <Button variant="secondary" asChild className="w-fit shadow-sm">
-          <Link href="/sales">
-            <ArrowLeft className="size-4" />
-            Volver
-          </Link>
-        </Button>
       </div>
 
       <Card className="border-0 shadow-sm">

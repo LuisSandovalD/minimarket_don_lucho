@@ -39,7 +39,7 @@ export function ProductForm({ units, categories, brands }: { units: { id: string
 
     </fieldset>{step===2&&<dl className="grid gap-4 rounded-xl border p-4 sm:grid-cols-2">{[["Nombre",summary.name],["Categoría",categories.find(x=>x.id===categoryId)?.name??"Sin categoría"],["Marca",brands.find(x=>x.id===brandId)?.name??"Sin marca"],["Unidad",units.find(x=>x.id===unitOfMeasureId)?.name],["Precio de compra",summary.purchasePrice],["Precio de venta",summary.salePrice],["Precio mayorista",summary.wholesalePrice||"—"],["Stock inicial",summary.stock],["Stock mínimo",summary.minimumStock],["Cantidades decimales",allowsDecimals?"Sí":"No"]].map(([label,value])=><div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-sm font-medium">{value}</dd></div>)}</dl>}{error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     {state && !state.success && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive sm:col-span-2 xl:col-span-3">{state.message}</p>}
-    {state?.success && <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400 sm:col-span-2 xl:col-span-3">Producto registrado correctamente.</p>}
+    {state?.success && <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground sm:col-span-2 xl:col-span-3">Producto registrado correctamente.</p>}
 
     <StepActions step={step} steps={3} back={()=>{setStep(s=>s-1);setError("")}} next={advance} pending={pending||state?.success} finalLabel="Confirmar y guardar producto"/>
   </form>;
