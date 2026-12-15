@@ -226,3 +226,40 @@
     transition-duration: .01ms !important
   }
 }
+
+/* Radix hides native select scrollbars by default. Restore them on the
+   inner viewport, not the outer popover, so wheel, touch and dragging work. */
+[data-slot="select-content"] {
+  max-height: min(20rem, var(--radix-select-content-available-height, 20rem));
+  max-width: calc(100vw - 24px);
+}
+
+[data-slot="select-viewport"][data-radix-select-viewport] {
+  min-height: 0;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin !important;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 65%, transparent) var(--muted) !important;
+  -ms-overflow-style: auto !important;
+}
+
+[data-slot="select-viewport"][data-radix-select-viewport]::-webkit-scrollbar {
+  display: block !important;
+  width: 8px;
+}
+
+[data-slot="select-viewport"][data-radix-select-viewport]::-webkit-scrollbar-track {
+  background: var(--muted);
+  border-radius: 999px;
+}
+
+[data-slot="select-viewport"][data-radix-select-viewport]::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+}
+
+[data-slot="select-viewport"][data-radix-select-viewport]::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
