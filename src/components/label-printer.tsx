@@ -1,5 +1,9 @@
 "use client";
 
+import { labelGrid } from "@/components/panel/layout-classes";
+import { Skeleton } from "./ui/skeleton";
+
+
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Camera, ChevronLeft, ChevronRight, FileDown, Search } from "lucide-react";
@@ -160,7 +164,7 @@ export function LabelPrinter() {
   }
 
   return (
-    <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,21rem)]">
+    <div className={labelGrid}>
       <Card className="rounded-2xl shadow-sm">
         <CardHeader className="px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -206,6 +210,7 @@ export function LabelPrinter() {
                 <p className="text-sm text-muted-foreground" role="status">
                   {loading ? "Cargando productos…" : page.data ? `${formatCount.format(page.data.total)} ${page.data.total === 1 ? "producto" : "productos"}` : null}
                 </p>
+                {loading && !catalogRows.length && <div className="flex flex-wrap items-center gap-2"><Skeleton className="h-8 w-36"/><Skeleton className="h-8 w-48 max-w-full"/></div>}
                 {catalogRows.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" variant="outline" size="sm" disabled={page.isPlaceholderData || selectingAll} onClick={togglePage}>
@@ -242,6 +247,10 @@ export function LabelPrinter() {
                   </li>
                 );
               })}
+            </ul>
+          ) : loading && !showSelected ? (
+            <ul aria-busy="true" aria-label="Cargando productos" className="divide-y divide-border rounded-xl border">
+              {Array.from({length:PAGE_SIZE},(_,i)=><li key={i} className="flex items-center gap-3 px-3 py-3 sm:px-4"><Skeleton className="size-4 shrink-0"/><div className="min-w-0 flex-1 space-y-1"><Skeleton className="h-5 w-56 max-w-full"/><Skeleton className="h-4 w-24"/></div></li>)}
             </ul>
           ) : showSelected || (!loading && !page.isError) ? (
             <p className="rounded-xl border px-4 py-8 text-center text-sm text-muted-foreground">

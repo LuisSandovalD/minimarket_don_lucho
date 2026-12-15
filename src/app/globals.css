@@ -318,3 +318,8 @@
 }
 .module-page > * { min-width: 0; }
 @media (min-width: 1024px) { .module-page { gap: 1.75rem; } }
+
+/* A quiet, theme-aware loading pulse. Never animates geometry. */
+@keyframes panel-skeleton-pulse { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+.panel-skeleton { animation: panel-skeleton-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .panel-skeleton { animation: none; } }

@@ -1,3 +1,4 @@
+import { actionsGrid, actionCard } from "./layout-classes";
 import Link from "next/link";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 
@@ -7,9 +8,9 @@ export function ModuleActions({ actions }: { actions: ModuleAction[] }) {
   return (
     <section aria-label="Accesos del módulo" className="space-y-3">
       <h2 className="text-sm font-semibold">Accesos rápidos</h2>
-      <div className="panel-stagger grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))]">
+      <div className={`panel-stagger ${actionsGrid}`}>
         {actions.map(({ label, description, href, icon: Icon }) => (
-          <Link key={href} href={href} className="panel-surface group flex min-w-0 items-start gap-3 rounded-xl border bg-card p-4 focus-visible:outline-2">
+          <Link key={href} href={href} className={`panel-surface group ${actionCard} focus-visible:outline-2`}>
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Icon aria-hidden="true" className="size-5" /></div>
             <div className="min-w-0 flex-1 space-y-1">
               <p className="break-words text-sm font-semibold">{label}</p>

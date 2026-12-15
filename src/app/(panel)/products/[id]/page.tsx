@@ -1,3 +1,4 @@
+import { detailGrid } from "@/components/panel/layout-classes";
 import { ModuleHeader } from "@/components/panel/module-header";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -27,7 +28,7 @@ export default async function ProductDetail({ params }: { params: Promise<{ id: 
 
   return <div className="module-page">
     <ModuleHeader title={product.name} description={<>{product.sku} · {product.category?.name??"Sin categoría"}</>} icon={Package} actions={<><Badge variant="secondary" className="font-normal">{product.stock.lessThanOrEqualTo(0)?"Sin existencias":low?"Stock bajo":"Disponible"}</Badge>{canEdit&&<Button asChild><Link href={`/products/${product.id}/edit`}><Pencil className="size-4"/>Editar producto</Link></Button>}</>}/>
-    <div className="panel-stagger grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,.7fr)_minmax(0,1.3fr)]">
+    <div className={`panel-stagger ${detailGrid}`}>
       <Card className="panel-surface min-w-0 overflow-hidden rounded-2xl border shadow-sm"><CardContent className="p-4 sm:p-5"><ProductImage src={product.imageUrl} alt={product.name} className="h-48 w-full rounded-xl bg-muted/40 sm:h-64"/>{actor.permissions.includes("products.update")&&<div className="mt-4"><ImageUpload kind="products" id={product.id} imageUrl={product.imageUrl}/></div>}</CardContent></Card>
       <Card className="panel-surface min-w-0 rounded-2xl border shadow-sm"><CardHeader><CardTitle className="text-base">Información del producto</CardTitle><CardDescription>Precios, stock y códigos registrados.</CardDescription></CardHeader><CardContent><dl className="grid gap-3 sm:grid-cols-2">{info.map(([label,value])=><div key={label} className="rounded-xl border bg-muted/25 p-4"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-base font-semibold">{value}</dd></div>)}</dl></CardContent></Card>
     </div>

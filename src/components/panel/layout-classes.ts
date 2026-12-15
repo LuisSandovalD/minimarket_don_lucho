@@ -1,0 +1,10 @@
+export const header = "flex min-w-0 flex-col gap-4 border-b pb-5 sm:flex-row sm:items-center sm:justify-between";
+export const headerBody = "flex min-w-0 items-start gap-3 sm:gap-4";
+export const headerIcon = "flex size-11 shrink-0 items-center justify-center rounded-xl border bg-card text-muted-foreground sm:size-12";
+export const actionsGrid = "grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))]";
+export const actionCard = "flex min-w-0 items-start gap-3 rounded-xl border bg-card p-4";
+export const productGrid = "grid min-w-0 gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr))]";
+export const metricsGrid = "grid min-w-0 gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))]";
+export const profileGrid = "grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]";
+export const detailGrid = "grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,.7fr)_minmax(0,1.3fr)]";
+export const labelGrid = "grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,21rem)]";

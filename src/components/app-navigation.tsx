@@ -13,6 +13,7 @@ import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from "./ui/sidebar";
 import { ThemeToggle } from "./theme-toggle";
+import { LoadingContext } from "./panel/loading/context";
 
 type NavItem = { label: string; href: string; icon: LucideIcon; permissions: string[]; paths: string[] };
 type NavigationUser = { name: string; imageUrl?: string | null; roles: string[]; permissions: string[] };
@@ -172,7 +173,7 @@ export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) 
                 </header>
 
                 <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden">
-                    <div className="w-full min-w-0 p-4 sm:p-5 lg:p-7">{children}</div>
+                    <div className="w-full min-w-0 p-4 sm:p-5 lg:p-7"><LoadingContext.Provider value={{ permissions: user.permissions, roles: user.roles, cashOpen, hasPhoto: !!user.imageUrl }}>{children}</LoadingContext.Provider></div>
                 </main>
             </SidebarInset>
         </SidebarProvider>

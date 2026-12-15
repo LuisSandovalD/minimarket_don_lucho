@@ -1,3 +1,4 @@
+import { profileGrid } from "@/components/panel/layout-classes";
 import { ModuleHeader } from "@/components/panel/module-header";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -24,7 +25,7 @@ export default async function Page() {
     <div className="module-page">
       <ModuleHeader title="Perfil y seguridad" description="Administra tus datos personales, contraseña y dispositivos conectados." icon={UserRound} actions={<><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{profile.emailVerifiedAt?"Correo verificado":"Correo pendiente de verificación"}</span><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{sessions.length} {sessions.length===1?"sesión activa":"sesiones activas"}</span></>}/>
 
-      <div className="panel-stagger grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className={`panel-stagger ${profileGrid}`}>
         <Card className="panel-surface min-w-0 rounded-2xl border shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base"><UserRound className="size-5 text-muted-foreground" />Información personal</CardTitle>

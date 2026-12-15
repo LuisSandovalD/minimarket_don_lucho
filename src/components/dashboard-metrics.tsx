@@ -1,3 +1,4 @@
+import { metricsGrid } from "@/components/panel/layout-classes";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,7 @@ type Metric = {
 
 export function DashboardMetrics({ metrics }: { metrics: Metric[] }) {
   return (
-    <ul className="panel-stagger grid min-w-0 gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))]">
+    <ul className={`panel-stagger ${metricsGrid}`}>
       {metrics.map(({ label, value, caption, icon: Icon, primary }) => (
         <li key={label} className="min-w-0">
           <Card className={cn("panel-surface h-full rounded-2xl border shadow-sm", primary && "panel-hero border-foreground/25")}>
