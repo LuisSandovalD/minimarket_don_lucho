@@ -1,0 +1,8 @@
+# Cobros de fiados y créditos
+
+- En Ventas → Fiados y créditos, filtra por nombre, documento, teléfono, estado o calendario.
+- Pagar deuda abre un formulario con el saldo actual. Introduce un abono o selecciona Pagar total, elige el método y confirma explícitamente. Necesitas la caja de tu usuario abierta y el permiso `credits.receive_payment`. Cada abono genera una sola operación de caja y un movimiento de crédito; se aplica a las ventas más antiguas primero.
+- En Detalle → Calendario (permiso `credits.adjust`), selecciona Quincenal (15 y fin de mes), Fin de mes o Sin calendario. Las ventas nuevas reciben su fecha de cobro al registrarse. Al activar el calendario, los fiados pendientes sin fecha reciben el siguiente corte; las fechas previamente asignadas se conservan incluso si están vencidas. Los cortes usan la zona horaria America/Lima.
+- Inicio muestra alertas de deudas vencidas, del día y de los siguientes siete días. Los indicadores se recalculan al cargar las pantallas; no se envían notificaciones externas.
+- En Detalle, consulta cada venta con deuda y el historial de movimientos, incluidas devoluciones y abonos.
+- La migración `20261222120000_credit_collections` solo agrega dos tablas y un enum. No modifica ni elimina los saldos anteriores. Vercel ejecuta `prisma migrate deploy` en el prebuild de producción; en un entorno web local, ejecuta `npm run db:deploy` contra su base antes de iniciar la versión nueva. El instalador de escritorio aplica las migraciones en su base de datos local al arrancar; para obtener esta versión ejecuta `npm run desktop:build` en la rama `feature/desktop`, y utiliza el nuevo instalador de `dist`.

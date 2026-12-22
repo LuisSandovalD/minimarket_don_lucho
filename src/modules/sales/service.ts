@@ -8,6 +8,7 @@ import { nextSequence } from "@/lib/sequence";
 import { saleSchema } from "./schemas";
 import { requirePermission } from "@/lib/auth";
 import { authorizeSale } from "./authorization";
+import { cutoffDate, dateOnly, limaDay } from "@/modules/credits/collection";
 
 export async function createSale(raw: unknown, userId: string) {
   const actor = await requirePermission("sales.create");
@@ -43,7 +44,11 @@ export async function createSale(raw: unknown, userId: string) {
     await tx.sale.update({ where: { id: sale.id }, data: { requestHash } });
     const savedItems = await tx.saleItem.findMany({ where: { saleId: sale.id } });
     for (const item of savedItems) if (products.find(p => p.id === item.productId)?.tracksExpiration) await allocateBatches(tx, item.productId, item.id, item.quantity);
-    if (creditAmount.greaterThan(0)) { const credit = await tx.customerCredit.upsert({ where: { customerId: customer.id }, create: { customerId: customer.id, balance: creditAmount }, update: { balance: { increment: creditAmount } } }); await tx.creditMovement.create({ data: { creditId: credit.id, type: "CHARGE", amount: creditAmount, balanceAfter: credit.balance, referenceType: "SALE", referenceId: sale.id, userId } }); }
+    if (creditAmount.greaterThan(0)) {
+      const plan = await tx.creditCollectionPlan.findUnique({ where: { customerId: customer.id }, select: { frequency: true } });
+      const due = cutoffDate(limaDay(sale.createdAt), plan?.frequency ?? "NONE");
+      if (due) await tx.creditCollectionDue.create({ data: { saleId: sale.id, dueDate: dateOnly(due) } });
+      const credit = await tx.customerCredit.upsert({ where: { customerId: customer.id }, create: { customerId: customer.id, balance: creditAmount }, update: { balance: { increment: creditAmount } } }); await tx.creditMovement.create({ data: { creditId: credit.id, type: "CHARGE", amount: creditAmount, balanceAfter: credit.balance, referenceType: "SALE", referenceId: sale.id, userId } }); }
     await audit({ userId, action: "CREATE", module: "sales", resource: "Sale", resourceId: sale.id, after: { code, total: total.toString(), paid: paid.toString(), credit: creditAmount.toString() } }, tx); return sale;
   });
 }
