@@ -3,9 +3,47 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 
+const {secret,digest}=require('./security.cjs');
+const hex64=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
+const legacyOwner='administrador@minimarket.local';
+function validName(v){return typeof v==='string' && v.length>=2 && v.length<=120 && /^[\p{L}\p{M} .’'-]+$/u.test(v) && /\p{L}/u.test(v);}
+function validEmail(v){return typeof v==='string' && v.length<=254 && /^(?!\.)(?!.*\.\.)[a-z0-9_+'\-.]*[a-z0-9_+-]@(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$/i.test(v);}
+function validPassword(v){return typeof v==='string' && v.length>=12 && v.length<=128 && /[a-z]/.test(v) && /[A-Z]/.test(v) && /[0-9]/.test(v) && /[^A-Za-z0-9]/.test(v) && !/[\x00-\x1f\x7f]/.test(v);}
 function valid(c){
-  return c && typeof c==='object' && ['adminDb','appDb','auth','recoveryHash'].every(k=>typeof c[k]==='string' && /^[a-f0-9]{64}$/.test(c[k])) &&
-    typeof c.seeded==='boolean' && (c.seeded || (typeof c.initialPassword==='string' && c.initialPassword.length>=12 && typeof c.recoveryKey==='string' && /^[a-f0-9]{64}$/.test(c.recoveryKey)));
+  if(!c || typeof c!=='object' || !['adminDb','appDb','auth','recoveryHash'].every(k=>hex64(c[k])) || typeof c.seeded!=='boolean')return false;
+  if(c.setupPending===true)return !c.seeded && !('initialPassword' in c) && !('adminEmail' in c) && !('adminName' in c) && hex64(c.recoveryKey) && digest(c.recoveryKey)===c.recoveryHash;
+  if(c.setupPending!==undefined)return false;
+  if('adminEmail' in c || 'adminName' in c){
+    if(!validEmail(c.adminEmail)||c.adminEmail!==c.adminEmail.toLowerCase()||!validName(c.adminName))return false;
+    return c.seeded ? !('initialPassword' in c) && !('recoveryKey' in c) : validPassword(c.initialPassword) && hex64(c.recoveryKey) && digest(c.recoveryKey)===c.recoveryHash;
+  }
+  // Legacy profiles keep the original owner and are never automatically reset.
+  return c.seeded || (typeof c.initialPassword==='string' && c.initialPassword.length>=12 && hex64(c.recoveryKey));
+}
+function newPendingConfig(){
+  const recoveryKey=secret();
+  return {adminDb:secret(),appDb:secret(),auth:secret(),recoveryKey,recoveryHash:digest(recoveryKey),seeded:false,setupPending:true};
+}
+function completeSetup(c,input){
+  if(!valid(c)||c.setupPending!==true)throw Error('La configuración inicial ya se realizó.');
+  if(!input || typeof input!=='object')throw Error('Completa tus datos.');
+  const name=typeof input.name==='string'?input.name.trim().replace(/ +/g,' '):'';
+  const email=typeof input.email==='string'?input.email.trim().toLowerCase():'';
+  const {password,confirmation,savedRecovery}=input;
+  if(!validName(name))throw Error('Introduce un nombre válido de 2 a 120 caracteres.');
+  if(!validEmail(email))throw Error('Introduce un correo electrónico válido.');
+  if(!validPassword(password))throw Error('Usa de 12 a 128 caracteres, con mayúscula, minúscula, número y símbolo, sin caracteres de control.');
+  if(password!==confirmation)throw Error('Las contraseñas no coinciden.');
+  if(savedRecovery!==true)throw Error('Confirma que guardaste la clave de recuperación.');
+  const next={...c,adminName:name,adminEmail:email,initialPassword:password};
+  delete next.setupPending;
+  return next;
+}
+function ownerOf(c){return c.adminEmail || legacyOwner;}
+function finishSetup(c){
+  if(!valid(c)||c.seeded||c.setupPending)throw Error('La inicialización aún no está completa.');
+  const next={...c,seeded:true};delete next.initialPassword;delete next.recoveryKey;
+  return next;
 }
 
 function createConfigStore({safeStorage,config,data,makeConfig}){
@@ -50,4 +88,4 @@ function createConfigStore({safeStorage,config,data,makeConfig}){
   }
   return {load,save};
 }
-module.exports={createConfigStore};
+module.exports={createConfigStore,newPendingConfig,completeSetup,finishSetup,ownerOf};

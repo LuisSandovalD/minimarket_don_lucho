@@ -1,6 +1,6 @@
 {
   "name": "minimarket-don-lucho-desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Aplicación local del mismo sistema Minimarket Don Lucho",
   "author": "Minimarket Don Lucho",
@@ -23,7 +23,12 @@
       "main.cjs",
       "security.cjs",
       "package.json",
-      "local-config.cjs"
+      "local-config.cjs",
+      "setup-window.cjs",
+      "setup-preload.cjs",
+      "setup.html",
+      "setup.css",
+      "setup-renderer.js"
     ],
     "extraResources": [
       {

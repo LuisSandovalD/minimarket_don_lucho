@@ -111,9 +111,19 @@ if ($SmokeTest) {
   $exe=Get-Item 'dist/win-unpacked/Minimarket Don Lucho.exe'
   try {
     foreach ($launch in @('--smoke-test','--smoke-test --smoke-reopen')) {
+      Write-Host "Comprobando $launch"
+      $startupLog=Join-Path $smokeProfile 'startup.log'
+      # Each launch must complete a new successful login, even if the process exits cleanly.
+      $previousCount=0
+      if (Test-Path $startupLog) { $previousCount=@(Get-Content $startupLog).Count }
       $proc=Start-Process -FilePath $exe.FullName -ArgumentList $launch -PassThru
-      if (!$proc.WaitForExit(240000)) { Stop-Process -Id $proc.Id -Force; throw 'Prueba de inicio/reinicio agotó el tiempo.' }
-      if ($proc.ExitCode -ne 0) { throw "Prueba de inicio/reinicio fallida: $($proc.ExitCode)" }
+      try {
+        if (!$proc.WaitForExit(300000)) { Stop-Process -Id $proc.Id -Force; throw 'Prueba de inicio/reinicio agotó el tiempo.' }
+        if ($proc.ExitCode -ne 0) { throw "Prueba de inicio/reinicio fallida: $($proc.ExitCode)" }
+        if (!(Test-Path $startupLog) -or !((Get-Content $startupLog | Select-Object -Skip $previousCount) -match 'Administrador de prueba: sesión comprobada')) { throw 'La sesión de prueba no llegó al panel.' }
+      } finally {
+        if (Test-Path $startupLog) { Get-Content $startupLog | Select-Object -Skip $previousCount | Write-Host }
+      }
     }
     if (Test-Path $smokeProfile) { Remove-Item $smokeProfile -Recurse -Force -ErrorAction SilentlyContinue }
     Write-Host 'Pruebas de inicio y reinicio con la misma configuración superadas.'
