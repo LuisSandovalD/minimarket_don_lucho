@@ -5,7 +5,6 @@ import { db } from "@/lib/db";
 import { desktopMode } from "@/lib/private-access";
 export async function uploadImage(file: File, folder: "products" | "categories" | "users" | "business") {
   const config = env();
-  if (!desktopMode() && (!config.CLOUDINARY_CLOUD_NAME || !config.CLOUDINARY_API_KEY || !config.CLOUDINARY_API_SECRET)) throw new AppError("CLOUDINARY_NOT_CONFIGURED", "Cloudinary no está configurado.", 503);
   if (!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new AppError("INVALID_IMAGE", "Formato de imagen no permitido.");
   if (file.size > config.MAX_UPLOAD_MB * 1024 * 1024) throw new AppError("IMAGE_TOO_LARGE", `La imagen supera ${config.MAX_UPLOAD_MB} MB.`);
   const bytes = Buffer.from(await file.slice(0,16).arrayBuffer());
@@ -18,6 +17,7 @@ export async function uploadImage(file: File, folder: "products" | "categories" 
     await db.localAsset.create({ data: { id, contentType: file.type, data: new Uint8Array(await file.arrayBuffer()) } });
     return { imageUrl: "/api/local-assets/" + id, imagePublicId: "local:" + id };
   }
+  if (!config.CLOUDINARY_CLOUD_NAME || !config.CLOUDINARY_API_KEY || !config.CLOUDINARY_API_SECRET) throw new AppError("CLOUDINARY_NOT_CONFIGURED", "Cloudinary no está configurado.", 503);
   const timestamp = Math.floor(Date.now() / 1000); const target = `minimarket-don-lucho/${folder}`;
   const signature = createHash("sha1").update(`folder=${target}&timestamp=${timestamp}${config.CLOUDINARY_API_SECRET}`).digest("hex");
   const body = new FormData(); body.set("file", file); body.set("folder", target); body.set("timestamp", String(timestamp)); body.set("api_key", config.CLOUDINARY_API_KEY); body.set("signature", signature);
