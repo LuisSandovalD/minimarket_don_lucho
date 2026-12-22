@@ -8,7 +8,7 @@ import { DashboardPeriodFilter } from "@/components/dashboard-period-filter";
 import { HorizontalBarChart } from "@/components/charts/horizontal-bar-chart";
 import { DashboardMetrics } from "@/components/dashboard-metrics";
 import { dashboardVisibility, loadDashboard } from "@/modules/dashboard/data";
-import { CreditAlerts } from "@/components/credits/credit-summary";
+import { CreditAlerts } from "@/components/credits/credit-alerts";
 import { loadCreditAlerts } from "@/modules/credits/data";
 import { dashboardPeriod, periodLabel, type DashboardSearch } from "@/modules/dashboard/period";
 
@@ -82,3 +82,4 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     </div>
   );
 }
+

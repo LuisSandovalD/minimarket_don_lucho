@@ -76,8 +76,10 @@ export async function loadCreditAlerts(today = limaDay()) {
   return summarizeAccounts([...rows.values()]);
 }
 
+export const CREDIT_HISTORY_PAGE_SIZE = 25;
+
 export async function loadCreditDetail(customerId: string, page: number, today = limaDay()) {
-  const take = 25;
+  const take = CREDIT_HISTORY_PAGE_SIZE;
   return db.$transaction(async tx => {
     const customer = await tx.customer.findFirst({ where: { id: customerId, general: false, OR: [{ deletedAt: null }, { credit: { balance: { gt: 0 } } }] }, select: collectionCustomerSelect });
     if (!customer) return null;
@@ -97,3 +99,5 @@ export async function loadCreditDetail(customerId: string, page: number, today =
     return { account, sales, movements: movements.map(m => ({ ...m, method: m.referenceId ? methods.get(m.referenceId) : undefined })), currentPage, totalPages, count, paidTotal: cents(latestPayments?._sum.amount ?? "0") };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }
+
+export type CreditDetail = NonNullable<Awaited<ReturnType<typeof loadCreditDetail>>>;

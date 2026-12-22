@@ -3,11 +3,11 @@ import Link from "next/link";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 
 type ModuleAction = { label: string; description: string; href: string; icon: LucideIcon };
-export function ModuleActions({ actions }: { actions: ModuleAction[] }) {
+export function ModuleActions({ actions, title }: { actions: ModuleAction[]; title?: string }) {
   if (!actions.length) return null;
   return (
-    <section aria-label="Accesos del módulo" className="space-y-3">
-      <h2 className="text-sm font-semibold">Accesos rápidos</h2>
+    <section aria-label={title ?? "Accesos del módulo"} className="space-y-3">
+      <h2 className="text-sm font-semibold">{title ?? "Accesos rápidos"}</h2>
       <div className={`panel-stagger ${actionsGrid}`}>
         {actions.map(({ label, description, href, icon: Icon }) => (
           <Link key={href} href={href} className={`panel-surface group ${actionCard} focus-visible:outline-2`}>
@@ -23,3 +23,4 @@ export function ModuleActions({ actions }: { actions: ModuleAction[] }) {
     </section>
   );
 }
+
