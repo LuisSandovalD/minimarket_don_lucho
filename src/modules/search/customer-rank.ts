@@ -1,4 +1,4 @@
-import type { CustomerOption } from "@/components/customer-picker";
+import type { CustomerOption } from "@/components/customers/customer-picker";
 const normalize=(value:string)=>value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
 export function rankCustomers(query:string,customers:CustomerOption[],limit=30){
   const term=normalize(query);

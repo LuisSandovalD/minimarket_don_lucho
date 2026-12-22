@@ -2,7 +2,7 @@ import { ModuleHeader } from "@/components/panel/module-header";
 import { PackagePlus } from "lucide-react";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
-import { ProductForm } from "@/components/product-form";
+import { ProductForm } from "@/components/products/product-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";

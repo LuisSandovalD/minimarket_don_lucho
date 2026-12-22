@@ -1,7 +1,7 @@
 import { ModuleHeader } from "@/components/panel/module-header";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
-import { SettingsForm } from "@/components/settings-form";
+import { SettingsForm } from "@/components/settings/settings-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +33,7 @@ export default async function Page() {
                 </CardContent>
             </Card>
 
-            {desktop && editable && actor.roles.includes("ADMINISTRADOR") && <Card className="panel-surface w-full rounded-2xl border shadow-sm"><CardHeader><CardTitle>Copias de seguridad locales</CardTitle><CardDescription>Descarga una copia de la base de datos y las imágenes. El respaldo contiene datos sensibles.</CardDescription></CardHeader><CardContent><a href="/api/local-backup" download className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Descargar copia de seguridad</a></CardContent></Card>}
+            {desktop && editable && actor.roles.includes("ADMINISTRADOR") && <Card className="panel-surface w-full rounded-2xl border shadow-sm"><CardHeader><CardTitle>Copias de seguridad locales cifradas</CardTitle><CardDescription>Descarga una copia AES-256-GCM de la base de datos. La clave permanece protegida en el perfil cifrado del equipo.</CardDescription></CardHeader><CardContent><a href="/api/local-backup" download className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Descargar copia cifrada</a></CardContent></Card>}
             <Alert className="border-0 bg-muted/40 shadow-sm">
                 <ShieldCheck className="size-4" />
                 <AlertTitle>Configuración protegida</AlertTitle>

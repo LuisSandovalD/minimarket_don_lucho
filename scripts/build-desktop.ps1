@@ -54,6 +54,7 @@ $env:PRIVATE_NETWORK_MODE='off'
 $env:PRIVATE_DEVICE_MODE='off'
 $env:NEXT_PUBLIC_AUTH_IMAGE=''
 $env:NEXT_PUBLIC_LOGO_IMAGE=''
+$env:NEXT_PUBLIC_BRAND_BANNER=''
 if ($AssetsDirectory) {
   $assets = (Resolve-Path $AssetsDirectory).Path
   if (Test-Path (Join-Path $assets 'auth-minimarket.jpg')) { $env:NEXT_PUBLIC_AUTH_IMAGE='/images/auth-minimarket.jpg' }
@@ -62,6 +63,7 @@ if ($AssetsDirectory) {
   $env:NEXT_PUBLIC_AUTH_IMAGE='/images/auth-minimarket.jpg'
 }
 if (!$AssetsDirectory -and (Test-Path 'public/images/logo.png')) { $env:NEXT_PUBLIC_LOGO_IMAGE='/images/logo.png' }
+if (!$AssetsDirectory -and (Test-Path 'public/images/brand-banner.png')) { $env:NEXT_PUBLIC_BRAND_BANNER='/images/brand-banner.png' }
 
 Run 'npm.cmd' @('ci','--no-audit','--no-fund')
 Run 'npm.cmd' @('run','db:generate')
@@ -97,6 +99,8 @@ if ($AssetsDirectory) {
 }
 foreach($name in @('bin','lib','share')) { Copy-Item (Join-Path $pg $name) '.desktop-stage/pgsql/' -Recurse -Force }
 Get-ChildItem $pg -File | Where-Object { $_.Name -match 'license|copyright|readme' } | ForEach-Object { Copy-Item $_.FullName '.desktop-stage/pgsql/' }
+Run $node @('scripts/generate-desktop-integrity.mjs','.desktop-stage')
+if (Test-Path 'desktop/integrity-public-key.pem') { Copy-Item 'desktop/integrity-public-key.pem' '.desktop-stage/integrity-public-key.pem' -Force }
 # Include notices for bundled Node.js and camera library.
 $nodeLicense=Join-Path (Split-Path $node -Parent) 'LICENSE'
 if (Test-Path $nodeLicense) { Copy-Item $nodeLicense '.desktop-stage/NODE-LICENSE.txt' }

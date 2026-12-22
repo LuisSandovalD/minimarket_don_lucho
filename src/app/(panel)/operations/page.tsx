@@ -1,7 +1,7 @@
 import { ModuleHeader } from "@/components/panel/module-header";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { OperationForm } from "@/components/operation-form";
+import { OperationForm } from "@/components/operations/operation-form";
 import { operationPermissions } from "@/modules/operations/schemas";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Wrench } from "lucide-react";

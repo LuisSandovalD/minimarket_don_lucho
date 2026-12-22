@@ -1,7 +1,7 @@
 import { ModuleHeader } from "@/components/panel/module-header";
 import { QrCode } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
-import { LabelPrinter } from "@/components/label-printer";
+import { LabelPrinter } from "@/components/sales/label-printer";
 
 export const dynamic = "force-dynamic";
 

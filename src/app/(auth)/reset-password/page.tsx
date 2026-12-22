@@ -1,4 +1,4 @@
-import { RecoveryForm } from "@/components/recovery-form";
+import { RecoveryForm } from "@/components/auth/recovery-form";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
     const { token } = await searchParams;

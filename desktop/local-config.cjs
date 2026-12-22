@@ -11,6 +11,7 @@ function validEmail(v){return typeof v==='string' && v.length<=254 && /^(?!\.)(?
 function validPassword(v){return typeof v==='string' && v.length>=12 && v.length<=128 && /[a-z]/.test(v) && /[A-Z]/.test(v) && /[0-9]/.test(v) && /[^A-Za-z0-9]/.test(v) && !/[\x00-\x1f\x7f]/.test(v);}
 function valid(c){
   if(!c || typeof c!=='object' || !['adminDb','appDb','auth','recoveryHash'].every(k=>hex64(c[k])) || typeof c.seeded!=='boolean')return false;
+  if(c.backupKey!==undefined&&!hex64(c.backupKey))return false;
   if(c.setupPending===true)return !c.seeded && !('initialPassword' in c) && !('adminEmail' in c) && !('adminName' in c) && hex64(c.recoveryKey) && digest(c.recoveryKey)===c.recoveryHash;
   if(c.setupPending!==undefined)return false;
   if('adminEmail' in c || 'adminName' in c){
@@ -22,7 +23,7 @@ function valid(c){
 }
 function newPendingConfig(){
   const recoveryKey=secret();
-  return {adminDb:secret(),appDb:secret(),auth:secret(),recoveryKey,recoveryHash:digest(recoveryKey),seeded:false,setupPending:true};
+  return {adminDb:secret(),appDb:secret(),auth:secret(),backupKey:secret(),recoveryKey,recoveryHash:digest(recoveryKey),seeded:false,setupPending:true};
 }
 function completeSetup(c,input){
   if(!valid(c)||c.setupPending!==true)throw Error('La configuración inicial ya se realizó.');

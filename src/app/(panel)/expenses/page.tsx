@@ -2,7 +2,7 @@ import { ModuleHeader } from "@/components/panel/module-header";
 import { displayLabel } from "@/lib/display-labels";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { OperationForm } from "@/components/operation-form";
+import { OperationForm } from "@/components/operations/operation-form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

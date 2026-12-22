@@ -1,7 +1,7 @@
 import { ModuleHeader } from "@/components/panel/module-header";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { CashForm } from "@/components/cash-form";
+import { CashForm } from "@/components/sales/cash-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Banknote } from "lucide-react";

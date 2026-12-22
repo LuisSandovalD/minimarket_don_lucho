@@ -3,8 +3,8 @@ import { catalogConfig } from "@/modules/admin/config";
 import { listCatalog } from "@/modules/admin/service";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { CatalogManager } from "@/components/catalog-manager";
-import { BackToModule } from "@/components/back-to-module";
+import { CatalogManager } from "@/components/catalog/catalog-manager";
+import { BackToModule } from "@/components/layout/back-to-module";
 
 const parents: Record<string, { href: string; label: string }> = {
   categories: { href: "/products", label: "Productos" },

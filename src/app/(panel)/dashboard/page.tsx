@@ -3,10 +3,10 @@ import { ArrowUpRight, Banknote, Boxes, CalendarDays, ChartNoAxesCombined, Circl
 import { requirePermission } from "@/lib/auth";
 import { money } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { DashboardTrend } from "@/components/dashboard-charts";
-import { DashboardPeriodFilter } from "@/components/dashboard-period-filter";
+import { DashboardTrend } from "@/components/dashboard/dashboard-charts";
+import { DashboardPeriodFilter } from "@/components/dashboard/dashboard-period-filter";
 import { HorizontalBarChart } from "@/components/charts/horizontal-bar-chart";
-import { DashboardMetrics } from "@/components/dashboard-metrics";
+import { DashboardMetrics } from "@/components/dashboard/dashboard-metrics";
 import { dashboardVisibility, loadDashboard } from "@/modules/dashboard/data";
 import { CreditAlerts } from "@/components/credits/credit-summary";
 import { loadCreditAlerts } from "@/modules/credits/data";

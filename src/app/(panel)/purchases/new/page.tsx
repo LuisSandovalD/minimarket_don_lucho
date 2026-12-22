@@ -1,9 +1,9 @@
-import { SearchIndexProvider } from "@/components/search-index-provider";
+import { SearchIndexProvider } from "@/components/providers/search-index-provider";
 import { loadCommercialSearchIndex } from "@/modules/search/index.server";
 import { ModuleHeader } from "@/components/panel/module-header";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { PurchaseForm } from "@/components/purchase-form";
+import { PurchaseForm } from "@/components/sales/purchase-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { ClipboardList } from "lucide-react";
 

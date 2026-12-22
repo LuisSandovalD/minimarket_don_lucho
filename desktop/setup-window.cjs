@@ -9,7 +9,8 @@ const url=origin+'/';
 const resources=new Map([
   [url,['setup.html','text/html; charset=utf-8']],
   [origin+'/setup.css',['setup.css','text/css; charset=utf-8']],
-  [origin+'/setup-renderer.js',['setup-renderer.js','text/javascript; charset=utf-8']]
+  [origin+'/setup-renderer.js',['setup-renderer.js','text/javascript; charset=utf-8']],
+  [origin+'/logo.png',['logo.png','image/png']]
 ]);
 const channels=['mdl-setup:key','mdl-setup:copy','mdl-setup:submit'];
 
@@ -20,7 +21,7 @@ function openSetup({config,save,smoke,smokeIdentity,testProfile,onWindow}){
     if(request.method!=='GET'||!resource)return new Response(null,{status:404});
     return new Response(await fs.readFile(path.join(__dirname,resource[0])),{headers:{
       'Content-Type':resource[1],'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',
-      'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      'Content-Security-Policy':"default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     }});
   });
   ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!resources.has(d.url)}));
@@ -28,6 +29,7 @@ function openSetup({config,save,smoke,smokeIdentity,testProfile,onWindow}){
   ses.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   const win=new BrowserWindow({
     title:testProfile?'Configuración inicial · PRUEBAS':'Minimarket Don Lucho · Configuración inicial',
+    icon:path.join(__dirname,'icon.ico'),
     width:860,height:830,minWidth:680,minHeight:600,show:false,autoHideMenuBar:true,backgroundColor:'#f7f7f8',
     webPreferences:{session:ses,preload:path.join(__dirname,'setup-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,devTools:false}
   });

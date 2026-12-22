@@ -1,10 +1,10 @@
-import { SearchIndexProvider } from "@/components/search-index-provider";
+import { SearchIndexProvider } from "@/components/providers/search-index-provider";
 import { loadCommercialSearchIndex } from "@/modules/search/index.server";
 import { ModuleHeader } from "@/components/panel/module-header";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { customerSearchSelect, presentCustomer } from "@/modules/customers/search";
-import { Pos } from "@/components/pos";
+import { Pos } from "@/components/sales/pos";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScanBarcode, TriangleAlert } from "lucide-react";

@@ -6,13 +6,13 @@ const path=require('node:path');
 const net=require('node:net');
 const os=require('node:os');
 const http=require('node:http');
-const {spawn,execFile}=require('node:child_process');
-const {promisify}=require('node:util');
+const {spawn}=require('node:child_process');
+const crypto=require('node:crypto');
 const {secret,digest,localUrl,rendererUrl,headersFor}=require('./security.cjs');
 const {createConfigStore,newPendingConfig,finishSetup,ownerOf}=require('./local-config.cjs');
 const {openSetup}=require('./setup-window.cjs');
 const {createWindowsCrypto}=require('./windows-crypto.cjs');
-const exec=promisify(execFile);
+const {runLocal,sanitize}=require('./process-runner.cjs');
 if(process.platform!=='win32'){app.whenReady().then(()=>{dialog.showErrorBox('Minimarket Don Lucho','Esta compilación requiere Windows.');app.quit();});}
 else{
   const smoke=process.argv.includes('--smoke-test') && process.env.MDL_CI_SMOKE==='1';
@@ -46,8 +46,38 @@ else{
   let win,setupWindow,server,pgRunning=false,closing=false,started=false,booting,exitCode=0;
   const smokeIdentity=smoke?{name:'Administrador de prueba',email:'admin.prueba@minimarket.local',password:'Aa1!'+digest(smokeDir).slice(0,24)}:null;
   const mark=phase=>{try{fss.appendFileSync(path.join(base,'startup.log'),new Date().toISOString()+' '+phase+'\n');}catch{}};
+  function verifyRuntimeIntegrity(){
+    const manifestPath=path.join(rt,'integrity-manifest.json');
+    const signaturePath=path.join(rt,'integrity-manifest.sig');
+    const publicKeyPath=path.join(rt,'integrity-public-key.pem');
+    if(!fss.existsSync(manifestPath)||!fss.existsSync(signaturePath)||!fss.existsSync(publicKeyPath))return 'unsigned';
+    const manifestBytes=fss.readFileSync(manifestPath);
+    const publicKey=fss.readFileSync(publicKeyPath);
+    const signature=fss.readFileSync(signaturePath);
+    if(!crypto.verify(null,manifestBytes,publicKey,signature))throw Error('El manifiesto de integridad no es válido.');
+    const manifest=JSON.parse(manifestBytes.toString('utf8'));
+    if(manifest.algorithm!=='sha256'||!manifest.files||typeof manifest.files!=='object')throw Error('Manifiesto de integridad inválido.');
+    for(const [rel,expected] of Object.entries(manifest.files)){
+      if(!/^[^<>:"|?*\x00]+$/.test(rel)||rel.includes('..'))throw Error('Entrada de integridad inválida.');
+      const file=path.join(rt,...rel.split('/'));
+      if(!fss.existsSync(file)||crypto.createHash('sha256').update(fss.readFileSync(file)).digest('hex')!==expected)throw Error(`Integridad alterada: ${rel}`);
+    }
+    return 'verified';
+  }
   const bin=n=>path.join(pg,n+'.exe');
-  const run=async(file,args,opts={})=>{try{return await exec(file,args,{windowsHide:true,timeout:180000,maxBuffer:4*1024*1024,...opts});}catch(e){throw Error(`${path.basename(file)}: operación local fallida (${e.code??'error'}).`);}};
+  const run=async(file,args,opts={})=>{
+    try{return await runLocal(file,args,opts);}
+    catch(e){
+      throw Object.assign(new Error(`${path.basename(file)}: operación local fallida (${e.code??e.exitCode??'error'}).`),{
+        code:e.code||e.exitCode,
+        syscall:e.syscall,
+        executable:file,
+        stage:opts.stage,
+        stdout:sanitize(e.stdout||''),
+        stderr:sanitize(e.stderr||'')
+      });
+    }
+  };
   const port=()=>new Promise((resolve,reject)=>{const s=net.createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
   const store=createConfigStore({safeStorage:createWindowsCrypto({legacySafeStorage:safeStorage}),config,data,makeConfig:newPendingConfig});
   const {load,save}=store;
@@ -77,11 +107,17 @@ else{
   }
   async function boot(){
     await fs.mkdir(base,{recursive:true});
+    const integrityStatus=verifyRuntimeIntegrity();
+    process.env.MDL_INTEGRITY_STATUS=integrityStatus;
     const reopening=smoke && process.argv.includes('--smoke-reopen');
     if(reopening && (!fss.existsSync(config)||!fss.existsSync(path.join(data,'PG_VERSION'))))throw Error('No se conservó la configuración o base entre arranques.');
     mark('Configuración cifrada: lectura');
     let c=await load();
     mark('Configuración cifrada: lista');
+    if(!c.backupKey){
+      c={...c,backupKey:secret()};
+      await save(c);
+    }
     if(reopening && (!c.seeded || ownerOf(c)!==smokeIdentity.email))throw Error('El perfil de prueba no conservó su inicialización.');
     if(c.setupPending){
       let entries=[];
@@ -98,15 +134,27 @@ else{
     if(!/^[a-f0-9]{64}$/.test(c.adminDb)||!/^[a-f0-9]{64}$/.test(c.appDb))throw Error('Configuración local inválida.');
     mark('PostgreSQL: inicio');
     const dbPort=await port();await startPg(c,dbPort);mark('PostgreSQL: listo');const appPort=await port(),origin=`http://127.0.0.1:${appPort}`,token=secret();
-    const env={...process.env,NODE_ENV:'production',NEXT_PUBLIC_MDL_DESKTOP:'1',NEXT_TELEMETRY_DISABLED:'1',TZ:'America/Lima',DATABASE_URL:`postgresql://mdl_app:${c.appDb}@127.0.0.1:${dbPort}/minimarket?schema=public`,APP_URL:origin,AUTH_SECRET:c.auth,MDL_DESKTOP_MODE:'1',MDL_DESKTOP_TOKEN:token,MDL_OWNER_EMAIL:ownerEmail,MDL_RECOVERY_HASH:c.recoveryHash,MDL_PG_DUMP:bin('pg_dump'),BREVO_API_KEY:'',BREVO_SENDER_EMAIL:'',CLOUDINARY_CLOUD_NAME:'',CLOUDINARY_API_KEY:'',CLOUDINARY_API_SECRET:'',ENDPOINT_PE_API_KEY:'',PRIVATE_NETWORK_MODE:'off',PRIVATE_DEVICE_MODE:'off',VERCEL:'0',MAX_UPLOAD_MB:'5'};
+    const env={...process.env,NODE_ENV:'production',NEXT_PUBLIC_MDL_DESKTOP:'1',NEXT_TELEMETRY_DISABLED:'1',TZ:'America/Lima',DATABASE_URL:`postgresql://mdl_app:${c.appDb}@127.0.0.1:${dbPort}/minimarket?schema=public`,APP_URL:origin,AUTH_SECRET:c.auth,MDL_DESKTOP_MODE:'1',MDL_INTEGRITY_STATUS:integrityStatus,MDL_BACKUP_KEY:c.backupKey,MDL_DESKTOP_TOKEN:token,MDL_OWNER_EMAIL:ownerEmail,MDL_RECOVERY_HASH:c.recoveryHash,MDL_PG_DUMP:bin('pg_dump'),BREVO_API_KEY:'',BREVO_SENDER_EMAIL:'',CLOUDINARY_CLOUD_NAME:'',CLOUDINARY_API_KEY:'',CLOUDINARY_API_SECRET:'',ENDPOINT_PE_API_KEY:'',PRIVATE_NETWORK_MODE:'off',PRIVATE_DEVICE_MODE:'off',VERCEL:'0',MAX_UPLOAD_MB:'5'};
     for(const name of ['NODE_OPTIONS','ELECTRON_RUN_AS_NODE','HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy','NODE_USE_ENV_PROXY','PGOPTIONS','PGSERVICE','PGSERVICEFILE','PGSSLMODE','PGPASSFILE','ADMIN_NAME','ADMIN_EMAIL','ADMIN_PASSWORD'])delete env[name];
+    const engineDir=path.join(base,'prisma-engines');
+    await fs.mkdir(engineDir,{recursive:true});
+    const packagedEngines=path.join(source,'node_modules','@prisma','engines');
+    for(const name of ['schema-engine-windows.exe','query_engine-windows.dll.node']){
+      const from=path.join(packagedEngines,name);
+      if(fss.existsSync(from))await fs.copyFile(from,path.join(engineDir,name));
+    }
+    const schemaEngine=path.join(engineDir,'schema-engine-windows.exe');
+    if(fss.existsSync(schemaEngine))env.PRISMA_SCHEMA_ENGINE_BINARY=schemaEngine;
+    const queryEngine=path.join(engineDir,'query_engine-windows.dll.node');
+    if(fss.existsSync(queryEngine))env.PRISMA_QUERY_ENGINE_LIBRARY=queryEngine;
+    env.PRISMA_CLI_QUERY_ENGINE_TYPE='binary';
     const opts={cwd:source,env};
     mark('Migraciones: inicio');
-    await run(node,[path.join(source,'node_modules','prisma','build','index.js'),'migrate','deploy'],opts);
+    await run(node,[path.join(source,'node_modules','prisma','build','index.js'),'migrate','deploy'],{...opts,stage:'migraciones',retryTransient:true});
     mark('Migraciones: listas');
     if(!c.seeded){
       mark('Administrador y catálogos: creación');
-      await run(node,['--import','tsx','prisma/seed.ts'],{...opts,env:{...env,ADMIN_NAME:c.adminName||'Administrador',ADMIN_EMAIL:ownerEmail,ADMIN_PASSWORD:c.initialPassword}});
+      await run(node,['--import','tsx','prisma/seed.ts'],{...opts,stage:'seed-administrador',retryTransient:true,env:{...env,ADMIN_NAME:c.adminName||'Administrador',ADMIN_EMAIL:ownerEmail,ADMIN_PASSWORD:c.initialPassword}});
       if(!smoke && !c.adminEmail)await dialog.showMessageBox({type:'info',title:testProfile?'Credenciales iniciales (perfil de prueba)':'Credenciales iniciales',message:'Guarda estos datos en un lugar privado antes de continuar.',detail:`Correo: ${ownerEmail}\nContraseña inicial: ${c.initialPassword}\nClave de recuperación: ${c.recoveryKey}\n\nCambia la contraseña desde Perfil. No compartas la clave de recuperación.`});
       c=finishSetup(c);await save(c);
       mark('Administrador y catálogos: listos');
@@ -131,7 +179,7 @@ else{
     const preferences={session:ses,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,devTools:false};
     const guard=wc=>{wc.on('will-navigate',(event,url)=>{if(!rendererUrl(url,origin))event.preventDefault();});wc.on('will-redirect',(event,url)=>{if(!rendererUrl(url,origin))event.preventDefault();});wc.setWindowOpenHandler(({url})=>rendererUrl(url,origin)?{action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,webPreferences:preferences}}:{action:'deny'});wc.on('did-create-window',child=>guard(child.webContents));};
     Menu.setApplicationMenu(null);
-    win=new BrowserWindow({title:testProfile?'Minimarket Don Lucho · PRUEBAS':'Minimarket Don Lucho',width:1440,height:900,minWidth:1000,minHeight:650,show:false,autoHideMenuBar:true,backgroundColor:'#111827',webPreferences:preferences});
+    win=new BrowserWindow({title:testProfile?'Minimarket Don Lucho · PRUEBAS':'Minimarket Don Lucho',icon:path.join(__dirname,'icon.ico'),width:1440,height:900,minWidth:1000,minHeight:650,show:false,autoHideMenuBar:true,backgroundColor:'#111827',webPreferences:preferences});
     guard(win.webContents);win.once('ready-to-show',()=>{if(!smoke){win.maximize();win.show();}});
     await win.loadURL(origin+'/login');started=true;
     mark('Ventana de acceso: lista');
@@ -150,7 +198,15 @@ else{
     }
   }
   app.on('second-instance',()=>{const current=win||setupWindow;if(current&&!current.isDestroyed()){if(current.isMinimized())current.restore();current.focus();}});
-  app.whenReady().then(()=>{booting=boot().catch(e=>{if(!closing){exitCode=1;mark('Inicio: error');if(smoke){console.error(String(e.message).split('\n')[0]);}else dialog.showErrorBox('No se pudo iniciar',`${String(e.message).split('\n')[0].slice(0,300)}\nConsulta los archivos de registro en %LOCALAPPDATA%\\MinimarketDonLuchoDesktop.`);app.quit();}});});
+  app.whenReady().then(()=>{booting=boot().catch(e=>{
+    if(!closing){
+      exitCode=1;
+      const detail={stage:e.stage||'inicio',code:e.code||e.exitCode||null,syscall:e.syscall||null,executable:e.executable||null,stdout:e.stdout||sanitize(e.stderr||''),stderr:e.stderr||''};
+      try{fss.appendFileSync(path.join(base,'startup.log'),`${new Date().toISOString()} Inicio: error ${JSON.stringify(detail)}\n`);}catch{}
+      mark('Inicio: error');
+      if(smoke){console.error(String(e.message).split('\n')[0]);}else dialog.showErrorBox('No se pudo iniciar',`${String(e.message).split('\n')[0].slice(0,300)}\nConsulta los archivos de registro en %LOCALAPPDATA%\\MinimarketDonLuchoDesktop.`);app.quit();
+    }
+  });});
   app.on('window-all-closed',()=>{if(!closing)app.quit();});
   app.on('before-quit',event=>{event.preventDefault();if(closing)return;closing=true;if(setupWindow&&!setupWindow.isDestroyed())setupWindow.destroy();(async()=>{try{if(booting)await booting;if(server&&server.exitCode===null){server.kill();await new Promise(resolve=>{server.once('exit',resolve);setTimeout(resolve,3000);});}await stopPg();}catch{}finally{if(smokeDir&&!sharedSmoke&&exitCode===0)await fs.rm(smokeDir,{recursive:true,force:true}).catch(()=>{});app.exit(exitCode);}})();});
 }

@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { createCipheriv, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,9 +23,16 @@ export async function GET() {
     folder = await mkdtemp(join(tmpdir(),"mdl-backup-"));
     const target = join(folder,"database.dump");
     await promisify(execFile)(process.env.MDL_PG_DUMP,["-Fc","--no-owner","--no-acl","-f",target],{env:{...process.env,PGHOST:db.hostname,PGPORT:db.port,PGUSER:decodeURIComponent(db.username),PGPASSWORD:decodeURIComponent(db.password),PGDATABASE:db.pathname.slice(1)},windowsHide:true,timeout:300000});
-    const data = await readFile(target);
+    const dump = await readFile(target);
+    const keyHex = process.env.MDL_BACKUP_KEY;
+    if (!keyHex || !/^[a-f0-9]{64}$/i.test(keyHex)) throw new AppError("BACKUP_UNAVAILABLE", "La clave de cifrado de respaldos no está disponible.", 503);
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), iv);
+    const ciphertext = Buffer.concat([cipher.update(dump), cipher.final()]);
+    const authTag = cipher.getAuthTag();
+    const data = Buffer.concat([Buffer.from("MDL-BACKUP-GCM1\0", "latin1"), iv, authTag, ciphertext]);
     await audit({userId:actor.id,action:"EXPORT",module:"settings",resource:"Backup"});
-    return new Response(new Uint8Array(data),{headers:{"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="minimarket-${new Date().toISOString().slice(0,10)}.dump"`,"Cache-Control":"private, no-store"}});
+    return new Response(new Uint8Array(data),{headers:{"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="minimarket-${new Date().toISOString().slice(0,10)}.mdlbackup"`,"Cache-Control":"private, no-store"}});
   } catch(error) { return apiError(error); }
   finally { if (folder) await rm(folder,{recursive:true,force:true}).catch(()=>{}); }
 }

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { ProductEditForm } from "@/components/product-edit-form";
+import { ProductEditForm } from "@/components/products/product-edit-form";
 
 export const dynamic = "force-dynamic";
 

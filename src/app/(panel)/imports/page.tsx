@@ -1,7 +1,7 @@
 import { ModuleHeader } from "@/components/panel/module-header";
 import { FileSpreadsheet } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
-import { ImportProducts } from "@/components/import-products";
+import { ImportProducts } from "@/components/products/import-products";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 

@@ -15,3 +15,8 @@ coverage
 .desktop-cache/
 dist/
 desktop/node_modules/
+*.priv
+*.private-key.pem
+desktop/*private*
+desktop/*secret*
+desktop/integrity-signing-key*
