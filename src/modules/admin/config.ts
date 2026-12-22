@@ -118,7 +118,7 @@ export const catalogConfig: Record<string, CatalogConfig> = {
     fields: [
       { key: "name", label: "Nombre", required: true },
       { key: "email", label: "Correo", type: "email", required: true },
-      { key: "password", label: "Contraseña (solo alta)", type: "password" },
+      { key: "password", label: process.env.NEXT_PUBLIC_MDL_DESKTOP === "1" ? "Contraseña (alta o restablecimiento)" : "Contraseña (solo alta)", type: "password" },
       { key: "roleId", label: "Rol", type: "select", required: true },
       { key: "active", label: "Activo", type: "boolean" }
     ]

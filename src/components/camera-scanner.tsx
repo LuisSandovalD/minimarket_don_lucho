@@ -23,7 +23,7 @@ declare global {
   }
 }
 
-const ZXING_URL = "https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js";
+const ZXING_URL = process.env.NEXT_PUBLIC_MDL_DESKTOP === "1" ? "/vendor/zxing-browser.min.js" : "https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js";
 
 async function loadZXing() {
   if (window.ZXingBrowser) return window.ZXingBrowser;
@@ -210,3 +210,4 @@ export function CameraScanner({ onScan }: { onScan: (code: string) => void }) {
     </div>
   );
 }
+

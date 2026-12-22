@@ -12,6 +12,7 @@ export default async function Page() {
     const settings = await db.businessSettings.findUniqueOrThrow({ where: { id: "singleton" } });
     const values = Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, String(value ?? "")]));
     const editable = actor.permissions.includes("settings.update");
+    const desktop = process.env.MDL_DESKTOP_MODE === "1" && process.env.VERCEL !== "1";
 
     return (
         <div className="module-page">
@@ -32,13 +33,15 @@ export default async function Page() {
                 </CardContent>
             </Card>
 
+            {desktop && editable && actor.roles.includes("ADMINISTRADOR") && <Card className="panel-surface w-full rounded-2xl border shadow-sm"><CardHeader><CardTitle>Copias de seguridad locales</CardTitle><CardDescription>Descarga una copia de la base de datos y las imágenes. El respaldo contiene datos sensibles.</CardDescription></CardHeader><CardContent><a href="/api/local-backup" download className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Descargar copia de seguridad</a></CardContent></Card>}
             <Alert className="border-0 bg-muted/40 shadow-sm">
                 <ShieldCheck className="size-4" />
                 <AlertTitle>Configuración protegida</AlertTitle>
                 <AlertDescription>
-                    Las credenciales de Brevo y Cloudinary se administran únicamente mediante variables de entorno del servidor.
+                    {desktop ? "La base de datos y las imágenes se guardan en este equipo." : "Las credenciales de Brevo y Cloudinary se administran únicamente mediante variables de entorno del servidor."}
                 </AlertDescription>
             </Alert>
         </div>
     );
 }
+

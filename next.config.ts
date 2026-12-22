@@ -1,16 +1,17 @@
 import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
+const desktop = process.env.MDL_DESKTOP_MODE === "1" && process.env.VERCEL !== "1";
 const csp = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "img-src 'self' data: blob: https://res.cloudinary.com",
+  `img-src 'self' data: blob:${desktop ? "" : " https://res.cloudinary.com"}`,
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
-  `script-src 'self' 'unsafe-inline' https://unpkg.com${isProd ? "" : " 'unsafe-eval'"}`,
+  `script-src 'self' 'unsafe-inline'${desktop ? "" : " https://unpkg.com"}${isProd ? "" : " 'unsafe-eval'"}`,
   `connect-src 'self'${isProd ? "" : " ws: wss:"}`,
   "worker-src 'self' blob:",
   "manifest-src 'self'"
@@ -24,13 +25,16 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
-  ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : [])
+  ...(desktop ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
+  ...(isProd && !desktop ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : [])
 ];
 
 const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
-  images: { remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }] },
+  distDir: desktop ? ".next-desktop" : ".next",
+  images: desktop ? { unoptimized: true, remotePatterns: [] } : { remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }] },
   poweredByHeader: false,
   async headers() { return [{ source: "/(.*)", headers: securityHeaders }]; }
 };
 export default nextConfig;
+

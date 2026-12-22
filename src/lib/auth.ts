@@ -4,7 +4,7 @@ import argon2 from "argon2";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
-import { DEVICE_COOKIE, privateAccessAllowed } from "@/lib/private-access";
+import { DEVICE_COOKIE, privateAccessAllowed, desktopMode } from "@/lib/private-access";
 
 export async function assertPrivateAccess() {
   if (!privateAccessAllowed(await headers(), (await cookies()).get(DEVICE_COOKIE)?.value)) throw new AppError("PRIVATE_ACCESS", "Acceso restringido.", 403);
@@ -32,7 +32,7 @@ export async function createSession(userId: string) {
     await tx.session.create({ data: { userId, tokenHash: hashToken(token), expiresAt, ip: clientIpFromHeaders(headerStore), userAgent: headerStore.get("user-agent")?.slice(0, 500) } });
   });
   const cookieStore = await cookies();
-  cookieStore.set(COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", expires: expiresAt, priority: "high" });
+  cookieStore.set(COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production" && !desktopMode(), sameSite: "lax", path: "/", expires: expiresAt, priority: "high" });
 }
 
 export async function destroySession() {
@@ -60,3 +60,4 @@ export async function requirePermission(permission: string) {
   if (!user.permissions.includes(permission)) throw new AppError("FORBIDDEN", "No tienes permiso para realizar esta acción.", 403);
   return user;
 }
+

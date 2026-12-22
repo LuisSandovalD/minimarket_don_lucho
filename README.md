@@ -79,3 +79,7 @@ Usa una base de datos de desarrollo y productos ficticios para la demostración.
 ## Acceso privado
 
 Consulta [la guía de configuración de red y navegadores autorizados](docs/acceso-privado.md). El modo privado está desactivado por defecto hasta configurar Vercel.
+
+
+## Versión de escritorio (Windows)
+El mismo código fuente se compila para web y para escritorio. Consulta [la guía de escritorio](docs/escritorio.md) para instalar/compilar, diferencias locales, seguridad y pruebas. La compilación web sigue usando `npm run build`.

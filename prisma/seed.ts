@@ -29,7 +29,7 @@ async function main() {
 
   const adminRole = await db.role.findUniqueOrThrow({ where: { name: "ADMINISTRADOR" } });
   const passwordHash = await argon2.hash(env.ADMIN_PASSWORD, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
-  const admin = await db.user.upsert({ where: { email: env.ADMIN_EMAIL.toLowerCase() }, create: { name: env.ADMIN_NAME, email: env.ADMIN_EMAIL.toLowerCase(), passwordHash, active: true, emailVerifiedAt: new Date() }, update: { name: env.ADMIN_NAME, active: true } });
+  const admin = await db.user.upsert({ where: { email: env.ADMIN_EMAIL.toLowerCase() }, create: { name: env.ADMIN_NAME, email: env.ADMIN_EMAIL.toLowerCase(), passwordHash, active: true, emailVerifiedAt: process.env.MDL_DESKTOP_MODE === "1" && process.env.VERCEL !== "1" ? null : new Date() }, update: { name: env.ADMIN_NAME, active: true } });
   await db.userRole.upsert({ where: { userId_roleId: { userId: admin.id, roleId: adminRole.id } }, create: { userId: admin.id, roleId: adminRole.id }, update: {} });
 
   const units = [

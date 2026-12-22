@@ -55,6 +55,19 @@ export function deviceAllowed(token: string | undefined, settings: Settings) {
   return hashes.reduce((found, hash) => timingSafeEqual(digest, Buffer.from(hash, "hex")) || found, false);
 }
 
+export function desktopMode(settings: Settings = process.env) {
+  return settings.MDL_DESKTOP_MODE === "1" && settings.VERCEL !== "1";
+}
+
+export function desktopAllowed(headers: HeaderReader, settings: Settings = process.env) {
+  const expected = settings.MDL_DESKTOP_TOKEN;
+  const actual = headers.get("x-mdl-desktop") ?? "";
+  if (!desktopMode(settings) || !expected || !/^[a-f0-9]{64}$/.test(expected) || !/^[a-f0-9]{64}$/.test(actual)) return false;
+  return timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(actual, "hex"));
+}
+
 export function privateAccessAllowed(headers: HeaderReader, token: string | undefined, settings: Settings = process.env) {
+  if (desktopMode(settings)) return desktopAllowed(headers, settings);
   return networkAllowed(headers, settings) && deviceAllowed(token, settings);
 }
+

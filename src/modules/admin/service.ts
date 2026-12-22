@@ -4,6 +4,7 @@ import { requirePermission, hashPassword } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { AppError } from "@/lib/errors";
 import { transact } from "@/lib/transaction";
+import { desktopMode } from "@/lib/private-access";
 import { catalogConfig } from "./config";
 const text = z.string().trim().max(2000).default("");
 const optional = text.nullish().transform(v => v || null);
@@ -45,7 +46,10 @@ export async function saveCatalog(kind: string, raw: unknown, id?: string) {
       if (id === actor.id) throw new AppError("SELF_UPDATE", "Otro administrador debe modificar tu rol o estado.");
       if (id) { const prior = await tx.user.findUniqueOrThrow({ where: { id }, include: { roles: { include: { role: true } } } }); before = { name: prior.name, email: prior.email, active: prior.active }; if (!data.active) await requirePermission("users.disable");
         if (prior.roles.some(r => r.role.name === "ADMINISTRADOR") && (!data.active || role.name !== "ADMINISTRADOR")) { const remaining = await tx.user.count({ where: { id: { not: id }, active: true, roles: { some: { role: { name: "ADMINISTRADOR", active: true } } } } }); if (!remaining) throw new AppError("LAST_ADMIN", "Debe existir un administrador activo."); }
-        result = await tx.user.update({ where: { id }, data: { ...data, emailVerifiedAt: prior.email === data.email ? undefined : null } }); await tx.userRole.deleteMany({ where: { userId: id } }); await tx.session.deleteMany({ where: { userId: id } });
+        if (desktopMode() && prior.email === process.env.MDL_OWNER_EMAIL && (data.email !== prior.email || !data.active || role.name !== "ADMINISTRADOR")) throw new AppError("OWNER_PROTECTED", "La cuenta de recuperación principal no puede cambiar de correo, rol o estado.");
+        const replacement = desktopMode() && password ? await hashPassword(z.string().min(12).max(128).regex(/[a-z]/).regex(/[A-Z]/).regex(/\d/).regex(/[^A-Za-z0-9]/).parse(password)) : undefined;
+        result = await tx.user.update({ where: { id }, data: { ...data, emailVerifiedAt: prior.email === data.email ? undefined : null, ...(replacement ? { passwordHash: replacement, failedLoginCount: 0, lockedUntil: null } : {}) } });
+        if (replacement) await tx.passwordResetToken.updateMany({ where: { userId: id, usedAt: null }, data: { usedAt: new Date() } }); await tx.userRole.deleteMany({ where: { userId: id } }); await tx.session.deleteMany({ where: { userId: id } });
       } else { z.string().min(12).max(128).regex(/[a-z]/).regex(/[A-Z]/).regex(/\d/).regex(/[^A-Za-z0-9]/).parse(password); result = await tx.user.create({ data: { ...data, passwordHash: await hashPassword(password) } }); }
       await tx.userRole.create({ data: { userId: result.id, roleId } });
     } else {
@@ -71,3 +75,4 @@ export async function listCatalog(kind: string, page: number, q: string) {
   if (kind === "users") { const rows = await db.user.findMany({ where: { name: contains }, skip, take, select: { id: true, name: true, email: true, active: true, roles: { select: { roleId: true, role: { select: { name: true, active: true } } } } }, orderBy: { name: "asc" } }); return { rows: rows.map(({ roles, ...r }) => ({ ...r, roleId: roles[0]?.roleId ?? "", roleNames: roles.map(({ role }) => role.name + (role.active ? "" : " (inactivo)")).join(", ") || "Sin rol asignado" })), total: await db.user.count({ where: { name: contains } }) }; }
   return { rows: await db.expenseCategory.findMany({ where: { name: contains }, skip, take, orderBy: { name: "asc" } }), total: await db.expenseCategory.count({ where: { name: contains } }) };
 }
+

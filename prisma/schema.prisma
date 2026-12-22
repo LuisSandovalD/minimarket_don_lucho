@@ -804,3 +804,10 @@ model AssetCleanup {
   publicId String @id
   createdAt DateTime @default(now())
 }
+
+model LocalAsset {
+  id          String   @id
+  contentType String
+  data        Bytes
+  createdAt   DateTime @default(now())
+}

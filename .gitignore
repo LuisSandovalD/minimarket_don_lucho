@@ -9,3 +9,9 @@ coverage
 
 .env.*
 !.env.example
+
+.next-desktop/
+.desktop-stage/
+.desktop-cache/
+dist/
+desktop/node_modules/

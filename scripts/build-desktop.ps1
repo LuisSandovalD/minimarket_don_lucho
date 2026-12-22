@@ -1,0 +1,114 @@
+param(
+  [string]$PostgresRoot = '',
+  [string]$AssetsDirectory = '',
+  [switch]$SmokeTest
+)
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path $PSScriptRoot -Parent)
+if (!$IsWindows) { throw 'La compilación de escritorio se realiza en Windows x64.' }
+function Run([string]$Command,[string[]]$Arguments) {
+  & $Command @Arguments
+  if ($LASTEXITCODE -ne 0) { throw "$Command terminó con código $LASTEXITCODE" }
+}
+$node = (Get-Command node.exe).Source
+Run $node @('-e','if(process.arch!=="x64"||Number(process.versions.node.split(".")[0])<22)process.exit(1)')
+# One-time build dependency. Never downloaded by the installed application.
+if (!$PostgresRoot) {
+  $cache = Join-Path (Get-Location) '.desktop-cache'
+  New-Item $cache -ItemType Directory -Force | Out-Null
+  $url = 'https://get.enterprisedb.com/postgresql/postgresql-17.12-1-windows-x64-binaries.zip'
+  $zip = Join-Path $cache 'postgresql-17.12-1.zip'
+  $hashText = (Invoke-WebRequest -Uri "$url.sha256").Content
+  $hash = [regex]::Match([string]$hashText,'(?i)\b[0-9a-f]{64}\b').Value
+  if (!$hash) { throw 'No se pudo verificar el SHA-256 de PostgreSQL publicado por EDB.' }
+  if (!(Test-Path $zip) -or (Get-FileHash $zip -Algorithm SHA256).Hash -ne $hash) {
+    Invoke-WebRequest -Uri $url -OutFile $zip
+  }
+  if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $hash) { throw 'El SHA-256 no coincide.' }
+  $extract = Join-Path $cache 'postgres'
+  if (Test-Path $extract) { Remove-Item $extract -Recurse -Force }
+  Expand-Archive $zip -DestinationPath $extract -Force
+  $PostgresRoot = Join-Path $extract 'pgsql'
+}
+$pg = (Resolve-Path $PostgresRoot).Path
+foreach ($name in @('postgres','pg_ctl','initdb','psql','pg_dump','pg_restore')) {
+  if (!(Test-Path (Join-Path $pg "bin/$name.exe"))) { throw "PostgreSQL incompleto: $name.exe" }
+}
+foreach ($name in @('lib','share')) {
+  if (!(Test-Path (Join-Path $pg $name))) { throw "PostgreSQL incompleto: $name" }
+}
+# Build against a non-production address, never use a developer's remote DB or credentials.
+$env:NEXT_TELEMETRY_DISABLED='1'
+$env:MDL_DESKTOP_MODE='1'
+$env:NEXT_PUBLIC_MDL_DESKTOP='1'
+$env:VERCEL='0'
+$env:APP_URL='http://127.0.0.1:3000'
+$env:DATABASE_URL='postgresql://mdl_app:build-placeholder@127.0.0.1:5432/minimarket?schema=public'
+$env:AUTH_SECRET=[Guid]::NewGuid().ToString('N')+[Guid]::NewGuid().ToString('N')
+$env:BREVO_API_KEY=''
+$env:CLOUDINARY_API_KEY=''
+$env:CLOUDINARY_API_SECRET=''
+$env:CLOUDINARY_CLOUD_NAME=''
+$env:ENDPOINT_PE_API_KEY=''
+$env:PRIVATE_NETWORK_MODE='off'
+$env:PRIVATE_DEVICE_MODE='off'
+$env:NEXT_PUBLIC_AUTH_IMAGE=''
+$env:NEXT_PUBLIC_LOGO_IMAGE=''
+if ($AssetsDirectory) {
+  $assets = (Resolve-Path $AssetsDirectory).Path
+  if (Test-Path (Join-Path $assets 'auth-minimarket.jpg')) { $env:NEXT_PUBLIC_AUTH_IMAGE='/images/auth-minimarket.jpg' }
+  if (Test-Path (Join-Path $assets 'logo.png')) { $env:NEXT_PUBLIC_LOGO_IMAGE='/images/logo.png' }
+} elseif (Test-Path 'public/images/auth-minimarket.jpg') {
+  $env:NEXT_PUBLIC_AUTH_IMAGE='/images/auth-minimarket.jpg'
+}
+if (!$AssetsDirectory -and (Test-Path 'public/images/logo.png')) { $env:NEXT_PUBLIC_LOGO_IMAGE='/images/logo.png' }
+
+Run 'npm.cmd' @('ci','--no-audit','--no-fund')
+Run 'npm.cmd' @('run','db:generate')
+Run 'npm.cmd' @('run','lint')
+Run 'npm.cmd' @('run','typecheck')
+Run 'npm.cmd' @('test')
+Run 'npm.cmd' @('run','desktop:test')
+# Packager and local scanner are build-only dependencies.
+Push-Location 'desktop'
+try {
+  if (Test-Path 'package-lock.json') { Run 'npm.cmd' @('ci','--no-audit','--no-fund') }
+  else { Run 'npm.cmd' @('install','--no-audit','--no-fund') }
+} finally { Pop-Location }
+Run 'npm.cmd' @('run','build')
+
+# Runtime contains compiled output, not a second working tree or source repository.
+if (Test-Path '.desktop-stage') { Remove-Item '.desktop-stage' -Recurse -Force }
+New-Item '.desktop-stage/app' -ItemType Directory -Force | Out-Null
+New-Item '.desktop-stage/pgsql' -ItemType Directory -Force | Out-Null
+Copy-Item $node '.desktop-stage/node.exe'
+foreach ($name in @('.next-desktop','node_modules','prisma','package.json','package-lock.json','next.config.ts','tsconfig.json')) {
+  Copy-Item $name '.desktop-stage/app/' -Recurse -Force
+}
+if (Test-Path 'public') { Copy-Item 'public' '.desktop-stage/app/' -Recurse -Force }
+if (Test-Path '.desktop-stage/app/.next-desktop/cache') { Remove-Item '.desktop-stage/app/.next-desktop/cache' -Recurse -Force }
+New-Item '.desktop-stage/app/public/vendor' -ItemType Directory -Force | Out-Null
+Copy-Item 'desktop/node_modules/@zxing/browser/umd/zxing-browser.min.js' '.desktop-stage/app/public/vendor/'
+if ($AssetsDirectory) {
+  New-Item '.desktop-stage/app/public/images' -ItemType Directory -Force | Out-Null
+  foreach ($name in @('auth-minimarket.jpg','logo.png')) {
+    if (Test-Path (Join-Path $assets $name)) { Copy-Item (Join-Path $assets $name) '.desktop-stage/app/public/images/' -Force }
+  }
+}
+foreach($name in @('bin','lib','share')) { Copy-Item (Join-Path $pg $name) '.desktop-stage/pgsql/' -Recurse -Force }
+Get-ChildItem $pg -File | Where-Object { $_.Name -match 'license|copyright|readme' } | ForEach-Object { Copy-Item $_.FullName '.desktop-stage/pgsql/' }
+# Include notices for bundled Node.js and camera library.
+$nodeLicense=Join-Path (Split-Path $node -Parent) 'LICENSE'
+if (Test-Path $nodeLicense) { Copy-Item $nodeLicense '.desktop-stage/NODE-LICENSE.txt' }
+Get-ChildItem 'desktop/node_modules/@zxing/browser' -File | Where-Object {$_.Name -match '^LICENSE'} | ForEach-Object { Copy-Item $_.FullName '.desktop-stage/app/public/vendor/ZXING-LICENSE.txt' }
+Push-Location 'desktop'
+try { Run 'npm.cmd' @('run','dist') } finally { Pop-Location }
+
+if ($SmokeTest) {
+  $env:MDL_CI_SMOKE='1'
+  $exe=Get-Item 'dist/win-unpacked/Minimarket Don Lucho.exe'
+  $proc=Start-Process -FilePath $exe.FullName -ArgumentList '--smoke-test' -PassThru
+  if (!$proc.WaitForExit(240000)) { Stop-Process -Id $proc.Id -Force; throw 'Prueba de inicio agotó el tiempo.' }
+  if ($proc.ExitCode -ne 0) { throw "Prueba de inicio fallida: $($proc.ExitCode)" }
+}
+Write-Host 'Compilación completa; busca el instalador en dist/.'
