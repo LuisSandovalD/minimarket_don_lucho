@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,7 +9,9 @@ export const metadata: Metadata = {
         default: "Minimarket Don Lucho",
         template: "%s | Minimarket Don Lucho"
     },
-    description: "Sistema comercial integral para Minimarket Don Lucho"
+    description: "Sistema comercial integral para Minimarket Don Lucho",
+    manifest: "/manifest.webmanifest",
+    appleWebApp: { capable: true, statusBarStyle: "default", title: "Minimarket Don Lucho" }
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -21,6 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                     </div>
 
                     <Toaster richColors position="top-right" />
+                    <PwaRegister />
                 </ThemeProvider>
             </body>
         </html>

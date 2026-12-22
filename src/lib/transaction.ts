@@ -2,9 +2,22 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { AppError } from "./errors";
-export async function transact<T>(work: (tx: Prisma.TransactionClient) => Promise<T>) {
+type TransactionContext = { deviceId?: string; operationId?: string; userId?: string; suppressSync?: boolean };
+
+export async function transact<T>(work: (tx: Prisma.TransactionClient) => Promise<T>, context?: TransactionContext) {
   for (let attempt = 0; attempt < 4; attempt++) {
-    try { return await db.$transaction(work, { isolationLevel: "Serializable", timeout: 20000 }); }
+    try {
+      return await db.$transaction(async tx => {
+        if (context) {
+          await tx.$queryRaw`SELECT
+            set_config('mdl.device_id', ${context.deviceId ?? ""}, true),
+            set_config('mdl.operation_id', ${context.operationId ?? ""}, true),
+            set_config('mdl.user_id', ${context.userId ?? ""}, true),
+            set_config('mdl.sync_suppress', ${context.suppressSync ? "1" : "0"}, true)`;
+        }
+        return work(tx);
+      }, { isolationLevel: "Serializable", timeout: 20000 });
+    }
     catch (error) { if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !["P2034", "P2002"].includes(error.code) || attempt === 3) throw error; }
   }
   throw new AppError("CONFLICT", "Operación concurrente. Intenta nuevamente.", 409);

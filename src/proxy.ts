@@ -42,7 +42,10 @@ export async function proxy(request: NextRequest) {
   if (isApi) {
     const contentLength = Number(request.headers.get("content-length") || 0);
     if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) return NextResponse.json({ success: false, code: "PAYLOAD_TOO_LARGE", message: "Solicitud demasiado grande." }, { status: 413, headers: { "cache-control": "no-store" } });
-    if (unsafe && (request.headers.get("sec-fetch-site") === "cross-site" || !verifiedSameOrigin(request))) return NextResponse.json({ success: false, code: "INVALID_ORIGIN", message: "Origen no autorizado." }, { status: 403, headers: { "cache-control": "no-store" } });
+    const syncApi = path.startsWith("/api/v1/sync/");
+    const deviceRequest = /^Device [A-Za-z0-9_-]{43}$/.test(request.headers.get("authorization") ?? "");
+    const pairingRequest = path === "/api/v1/sync/devices/link";
+    if (unsafe && !(syncApi && (deviceRequest || pairingRequest)) && (request.headers.get("sec-fetch-site") === "cross-site" || !verifiedSameOrigin(request))) return NextResponse.json({ success: false, code: "INVALID_ORIGIN", message: "Origen no autorizado." }, { status: 403, headers: { "cache-control": "no-store" } });
     const limit = unsafe ? 60 : 240;
     if (!burstAllowed(`${ip(request)}:${unsafe ? "write" : "read"}`, limit)) return NextResponse.json({ success: false, code: "RATE_LIMITED", message: "Demasiadas solicitudes. Intenta nuevamente en un minuto." }, { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } });
   }

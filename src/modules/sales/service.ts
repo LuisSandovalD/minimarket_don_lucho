@@ -10,15 +10,18 @@ import { requirePermission } from "@/lib/auth";
 import { authorizeSale } from "./authorization";
 import { cutoffDate, dateOnly, limaDay } from "@/modules/credits/collection";
 
-export async function createSale(raw: unknown, userId: string) {
-  const actor = await requirePermission("sales.create");
-  if (actor.id !== userId) throw new AppError("FORBIDDEN", "Usuario inválido.", 403);
+type SaleActor = { id: string; permissions: string[] };
+type SaleSyncContext = { deviceId: string; operationId: string; requestHash: string };
+
+export async function createSaleAs(raw: unknown, actor: SaleActor, syncContext?: SaleSyncContext) {
+  const userId = actor.id;
   const input = saleSchema.parse(raw);
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   return transact(async tx => {
     const repeated = await tx.sale.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
     if (repeated) {
       if (repeated.userId !== userId || repeated.requestHash !== requestHash) throw new AppError("IDEMPOTENCY_CONFLICT", "La clave ya está en uso o cambió la solicitud.", 409);
+      if (syncContext) await tx.syncOperation.upsert({ where: { operationId: syncContext.operationId }, create: { operationId: syncContext.operationId, deviceId: syncContext.deviceId, userId, requestHash: syncContext.requestHash, result: { id: repeated.id, code: repeated.code } }, update: {} });
       return repeated;
     }
     const cashSession = await tx.cashSession.findFirst({ where: { userId, status: "OPEN" } }); if (!cashSession) throw new AppError("CASH_NOT_OPEN", "Debes abrir caja antes de vender.", 409);
@@ -49,6 +52,14 @@ export async function createSale(raw: unknown, userId: string) {
       const due = cutoffDate(limaDay(sale.createdAt), plan?.frequency ?? "NONE");
       if (due) await tx.creditCollectionDue.create({ data: { saleId: sale.id, dueDate: dateOnly(due) } });
       const credit = await tx.customerCredit.upsert({ where: { customerId: customer.id }, create: { customerId: customer.id, balance: creditAmount }, update: { balance: { increment: creditAmount } } }); await tx.creditMovement.create({ data: { creditId: credit.id, type: "CHARGE", amount: creditAmount, balanceAfter: credit.balance, referenceType: "SALE", referenceId: sale.id, userId } }); }
-    await audit({ userId, action: "CREATE", module: "sales", resource: "Sale", resourceId: sale.id, after: { code, total: total.toString(), paid: paid.toString(), credit: creditAmount.toString() } }, tx); return sale;
-  });
+    await audit({ userId, action: "CREATE", module: "sales", resource: "Sale", resourceId: sale.id, after: { code, total: total.toString(), paid: paid.toString(), credit: creditAmount.toString() } }, tx);
+    if (syncContext) await tx.syncOperation.create({ data: { operationId: syncContext.operationId, deviceId: syncContext.deviceId, userId, requestHash: syncContext.requestHash, result: { id: sale.id, code } } });
+    return sale;
+  }, syncContext ? { ...syncContext, userId } : undefined);
+}
+
+export async function createSale(raw: unknown, userId: string) {
+  const actor = await requirePermission("sales.create");
+  if (actor.id !== userId) throw new AppError("FORBIDDEN", "Usuario inválido.", 403);
+  return createSaleAs(raw, actor);
 }
