@@ -1,7 +1,9 @@
 "use client";
 
 import { Stepper, StepActions } from "./ui/stepper";
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
+import Link from "next/link";
+import { Button } from "./ui/button";
 import { createProductAction } from "@/modules/products/actions";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -15,10 +17,16 @@ export function ProductForm({ units, categories, brands }: { units: { id: string
   const [step,setStep]=useState(0),[error,setError]=useState(""),[summary,setSummary]=useState<Record<string,string>>({});
   const formRef=useRef<HTMLFormElement>(null);
   const [values,setValues]=useState<Record<string,string>>({name:"",purchasePrice:"0",salePrice:"",wholesalePrice:"",stock:"0",minimumStock:"0"});
-  function advance(){const form=formRef.current;if(!form)return;const visible=Array.from(form.querySelectorAll<HTMLInputElement>("fieldset:not([hidden]) input"));if(visible.some(input=>!input.reportValidity()))return;if(step===0&&!unitOfMeasureId){setError("Selecciona la unidad de medida.");return;}if(step===1&&!allowsDecimals&&(!Number.isInteger(Number(values.stock))||!Number.isInteger(Number(values.minimumStock)))){setError("El stock debe ser entero si no se permiten cantidades decimales.");return;}setError("");setSummary(Object.fromEntries(Array.from(new FormData(form),([k,v])=>[k,String(v)])));setStep(s=>s+1);}
+  function advance(){const form=formRef.current;if(!form||step>=2||pending||state?.success)return;const visible=Array.from(form.querySelectorAll<HTMLInputElement>("fieldset:not([hidden]) input"));if(visible.some(input=>!input.reportValidity()))return;if(step===0&&!unitOfMeasureId){setError("Selecciona la unidad de medida.");return;}if(step===1&&!allowsDecimals&&(!Number.isInteger(Number(values.stock))||!Number.isInteger(Number(values.minimumStock)))){setError("El stock debe ser entero si no se permiten cantidades decimales.");return;}setError("");setSummary(Object.fromEntries(Array.from(new FormData(form),([k,v])=>[k,String(v)])));setStep(step+1);}
+  function confirm(){
+    const form=formRef.current;
+    if(!form||step!==2||pending||state?.success||!form.reportValidity())return;
+    const data=new FormData(form);
+    startTransition(()=>action(data));
+  }
   const field = "border-0 bg-muted/40 shadow-sm";
 
-  return <form ref={formRef} action={action} onSubmit={event=>{if(step!==2){event.preventDefault();advance();}}} className="w-full min-w-0 space-y-5"><Stepper steps={["Datos del producto","Precios e inventario","Confirmación"]} step={step}/>
+  return <form ref={formRef} onSubmit={event=>event.preventDefault()} className="w-full min-w-0 space-y-5"><Stepper steps={["Datos del producto","Precios e inventario","Confirmación"]} step={step}/>
     <input type="hidden" name="categoryId" value={categoryId} /><input type="hidden" name="brandId" value={brandId} /><input type="hidden" name="unitOfMeasureId" value={unitOfMeasureId} /><input type="hidden" name="saleType" value={saleType} /><input type="hidden" name="allowsDecimals" value={allowsDecimals ? "true" : "false"} /><input type="hidden" name="allowsDiscount" value="true" />
 
     <fieldset hidden={step!==0} className={step===0?"grid gap-5 sm:grid-cols-2 xl:grid-cols-3":"hidden"}><div className="space-y-2 sm:col-span-2 xl:col-span-3"><Label htmlFor="name">Nombre *</Label><Input id="name" name="name" value={values.name} onChange={e=>setValues(v=>({...v,name:e.target.value}))} minLength={2} maxLength={180} required disabled={pending} placeholder="Nombre del producto" className={field} /></div>
@@ -41,6 +49,6 @@ export function ProductForm({ units, categories, brands }: { units: { id: string
     {state && !state.success && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive sm:col-span-2 xl:col-span-3">{state.message}</p>}
     {state?.success && <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground sm:col-span-2 xl:col-span-3">Producto registrado correctamente.</p>}
 
-    <StepActions step={step} steps={3} back={()=>{setStep(s=>s-1);setError("")}} next={advance} pending={pending||state?.success} finalLabel="Confirmar y guardar producto"/>
+    {state?.success ? <div className="flex justify-end border-t pt-4"><Button asChild><Link href="/products">Volver a Productos</Link></Button></div> : <StepActions step={step} steps={3} back={()=>{setStep(s=>s-1);setError("")}} next={advance} pending={pending} finalLabel="Confirmar y guardar producto" onFinish={confirm}/>}
   </form>;
 }
