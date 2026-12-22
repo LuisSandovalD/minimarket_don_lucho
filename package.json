@@ -19,7 +19,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
-    "audit:components": "node scripts/audit-components.mjs"
+    "audit:components": "node scripts/audit-components.mjs",
+    "prebuild": "node scripts/migrate-production.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

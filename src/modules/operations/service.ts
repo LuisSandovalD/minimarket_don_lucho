@@ -32,6 +32,7 @@ function executeInTransaction(tx: Prisma.TransactionClient, input: z.infer<typeo
     if (input.kind !== "adjustment" && !cash) throw new AppError("CASH_NOT_OPEN", "Abre caja para registrar la operación.");
     const cashMovement = async (type: "EXPENSE" | "WITHDRAWAL" | "DEPOSIT" | "CREDIT_PAYMENT" | "REFUND", amount: Prisma.Decimal, method: "CASH" | "YAPE" | "PLIN" | "CARD" | "TRANSFER" | "OTHER", referenceId: string) => tx.cashMovement.create({ data: { cashSessionId: cash!.id, type, amount, paymentMethod: method, referenceType: input.kind, referenceId, description: input.reason, userId: user.id } });
     let id: string;
+    let receipt: { amount: string; balanceBefore: string; balanceAfter: string } | undefined;
     if (input.kind === "purchase" || input.kind === "adjustment") {
       const p = await tx.product.findFirst({ where: { id: input.productId, active: true, deletedAt: null } });
       if (!p) throw new AppError("NOT_FOUND", "Producto no disponible.", 404);
@@ -67,7 +68,7 @@ function executeInTransaction(tx: Prisma.TransactionClient, input: z.infer<typeo
       if (!credit || credit.balance.lessThan(amount)) throw new AppError("PAYMENT", "El abono supera la deuda pendiente.");
       const payment = await tx.creditPayment.create({ data: { creditId: credit.id, amount, paymentMethod: input.method, cashSessionId: cash!.id, reference: input.reason } }); id = payment.id;
       let unallocated = amount;
-      const debts = await tx.sale.findMany({ where: { customerId: input.customerId, creditAmount: { gt: 0 }, status: { notIn: ["CANCELLED", "REFUNDED"] } }, include: { creditAllocations: true, refunds: true }, orderBy: { createdAt: "asc" } });
+      const debts = await tx.sale.findMany({ where: { customerId: input.customerId, creditAmount: { gt: 0 }, status: { notIn: ["CANCELLED", "REFUNDED"] } }, include: { creditAllocations: true, refunds: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
       for (const debt of debts) {
         const settled = debt.creditAllocations.reduce((sum, a) => sum.plus(a.amount), new Prisma.Decimal(0));
         const reversed = debt.refunds.reduce((sum, r) => sum.plus(r.creditAmount), new Prisma.Decimal(0));
@@ -82,6 +83,7 @@ function executeInTransaction(tx: Prisma.TransactionClient, input: z.infer<typeo
       const after = await tx.customerCredit.update({ where: { id: credit.id }, data: { balance: { decrement: amount } } });
       await tx.creditMovement.create({ data: { creditId: credit.id, type: "PAYMENT", amount: amount.negated(), balanceAfter: after.balance, referenceType: "CreditPayment", referenceId: id, notes: input.reason, userId: user.id } });
       await cashMovement("CREDIT_PAYMENT", amount, input.method, id);
+      receipt = { amount: amount.toFixed(2), balanceBefore: credit.balance.toFixed(2), balanceAfter: after.balance.toFixed(2) };
     } else if (input.kind === "expense") {
       const category = await tx.expenseCategory.findFirst({ where: { id: input.categoryId, active: true } }); if (!category) throw new AppError("CATEGORY", "Categoría inválida.");
       const expense = await tx.expense.create({ data: { code: await nextSequence(tx, "expense", "G"), categoryId: category.id, description: input.reason, amount: input.amount, paymentMethod: input.method, cashSessionId: cash!.id, userId: user.id } }); id = expense.id;
@@ -134,6 +136,6 @@ function executeInTransaction(tx: Prisma.TransactionClient, input: z.infer<typeo
       await tx.sale.update({ where: { id: item.saleId }, data: { status: full ? "REFUNDED" : "PARTIALLY_REFUNDED" } });
     }
     await audit({ userId: user.id, action: input.kind, module: "operations", resource: input.kind, resourceId: id, after: input }, tx);
-    return { id };
+    return { id, ...receipt };
   });
 }

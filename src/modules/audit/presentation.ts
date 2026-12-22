@@ -5,6 +5,7 @@ const modules: Readonly<Record<string, string>> = {
   CASH: "Caja",
   CATEGORIES: "Categorías",
   CUSTOMERS: "Clientes",
+  CREDITS: "Fiados y créditos",
   OPERATIONS: "Operaciones",
   PRODUCTS: "Productos",
   SALES: "Ventas",
@@ -36,6 +37,7 @@ const resources: Readonly<Record<string, string>> = {
   ADJUSTMENT: "Ajuste de inventario",
   CANCEL_SALE: "Venta",
   CREDIT_PAYMENT: "Abono de crédito",
+  CREDIT_COLLECTION_PLAN: "Calendario de cobro",
   DEPOSIT: "Ingreso de caja",
   EXPENSE: "Gasto",
   PURCHASE: "Compra",
@@ -102,3 +104,4 @@ export function presentAuditEvent(event: { module: string; action: string; resou
     date: dateInLima.format(event.createdAt)
   };
 }
+

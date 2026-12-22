@@ -75,6 +75,10 @@ enum ImportType {
   UPDATE
   UPSERT
 }
+enum CreditCollectionFrequency {
+  SEMIMONTHLY
+  MONTH_END
+}
 enum CreditMovementType {
   CHARGE
   PAYMENT
@@ -471,6 +475,7 @@ model Customer {
   deletedAt   DateTime?
   sales       Sale[]
   credit      CustomerCredit?
+  collectionPlan CreditCollectionPlan?
   @@index([firstName, lastName])
   @@index([active, deletedAt])
 }
@@ -540,6 +545,7 @@ model Sale {
   payments        SalePayment[]
   refunds         SaleRefund[]
   creditAllocations CreditPaymentAllocation[]
+  collectionDue CreditCollectionDue?
   @@index([createdAt])
   @@index([customerId, createdAt])
   @@index([userId, createdAt])
@@ -803,4 +809,18 @@ model SaleBatchAllocation {
 model AssetCleanup {
   publicId String @id
   createdAt DateTime @default(now())
+}
+
+model CreditCollectionPlan {
+  customerId String @id
+  frequency CreditCollectionFrequency
+  updatedAt DateTime @updatedAt
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model CreditCollectionDue {
+  saleId String @id
+  dueDate DateTime @db.Date
+  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  @@index([dueDate])
 }

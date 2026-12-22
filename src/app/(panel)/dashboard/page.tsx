@@ -8,6 +8,8 @@ import { DashboardPeriodFilter } from "@/components/dashboard-period-filter";
 import { HorizontalBarChart } from "@/components/charts/horizontal-bar-chart";
 import { DashboardMetrics } from "@/components/dashboard-metrics";
 import { dashboardVisibility, loadDashboard } from "@/modules/dashboard/data";
+import { CreditAlerts } from "@/components/credits/credit-summary";
+import { loadCreditAlerts } from "@/modules/credits/data";
 import { dashboardPeriod, periodLabel, type DashboardSearch } from "@/modules/dashboard/period";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +18,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const user = await requirePermission("dashboard.view");
   const period = dashboardPeriod(user.roles, await searchParams);
   const access = dashboardVisibility(user.permissions);
-  const data = await loadDashboard(period, access);
+  const [data, creditAlerts] = await Promise.all([loadDashboard(period, access), user.permissions.includes("credits.view") ? loadCreditAlerts() : null]);
   const showPeriod = access.sales || access.expenses;
   const stats = [
     ...(access.sales ? [
@@ -56,6 +58,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </header>
 
+      {creditAlerts && <CreditAlerts summary={creditAlerts}/>}
       {period.canSelectDates && <DashboardPeriodFilter key={`${period.mode}:${period.from}:${period.to}:${period.error ?? ""}`} from={period.from} to={period.to} today={period.today} monthStart={period.monthStart} mode={period.mode} error={period.error}/>}
       {showPeriod && <section aria-labelledby="dashboard-period-metrics" className="space-y-3">
         <h2 id="dashboard-period-metrics" className="text-base font-semibold">Indicadores del período</h2>
