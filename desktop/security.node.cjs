@@ -1,0 +1,6 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {secret,digest,localUrl,rendererUrl,headersFor}=require('./security.cjs');
+const origin='http://127.0.0.1:43127';const key=secret();
+test('random token has 256 bits and unique values',()=>{assert.match(key,/^[a-f0-9]{64}$/);assert.notEqual(key,secret());assert.match(digest(key),/^[a-f0-9]{64}$/);});
+test('only exact loopback origin is accepted',()=>{assert.ok(localUrl(origin+'/dashboard',origin));for(const url of ['https://127.0.0.1:43127/','http://localhost:43127','http://127.0.0.1:43128','http://127.0.0.1:43127.evil.test','http://127.0.0.1:43127@evil.test','http://evil.test'])assert.equal(localUrl(url,origin),false,url);});
+test('blocks remote frames and blob origins',()=>{assert.ok(rendererUrl('blob:'+origin+'/id',origin));assert.equal(rendererUrl('blob:https://evil.test/id',origin),false);assert.equal(rendererUrl('https://unpkg.com/script.js',origin),false);assert.equal(rendererUrl('file:///C:/secret',origin),false);});
+test('header is overwritten and never sent to external origin',()=>{assert.deepEqual(headersFor(origin+'/api',origin,{'x-mdl-desktop':'fake','Accept':'x'},key),{Accept:'x','X-MDL-Desktop':key});assert.deepEqual(headersFor('https://evil.test',origin,{'X-MDL-DESKTOP':key,'Accept':'x'},key),{Accept:'x'});});

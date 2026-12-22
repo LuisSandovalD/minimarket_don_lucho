@@ -14,6 +14,7 @@ import { Label } from "./ui/label";
 type Profile = { id: string; name: string; email: string; imageUrl: string | null; verified: boolean; roles: string[]; joined: string };
 
 export function ProfileDetails({ profile }: { profile: Profile }) {
+  const desktop = process.env.NEXT_PUBLIC_MDL_DESKTOP === "1";
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(profile.name);
@@ -118,11 +119,12 @@ export function ProfileDetails({ profile }: { profile: Profile }) {
       </form>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-4">
         <div className="space-y-1">
-          <p className="flex items-center gap-2 text-sm font-medium"><MailCheck className="size-4 text-muted-foreground" />{profile.verified ? "Correo verificado" : "Correo pendiente de verificación"}</p>
-          <p className="text-xs text-muted-foreground">{profile.verified ? "Tu dirección de correo está confirmada." : "Confirma tu dirección mediante un enlace de verificación."}</p>
+          <p className="flex items-center gap-2 text-sm font-medium"><MailCheck className="size-4 text-muted-foreground" />{desktop ? "Cuenta local" : profile.verified ? "Correo verificado" : "Correo pendiente de verificación"}</p>
+          <p className="text-xs text-muted-foreground">{desktop ? "Tu cuenta se administra en esta computadora." : profile.verified ? "Tu dirección de correo está confirmada." : "Confirma tu dirección mediante un enlace de verificación."}</p>
         </div>
-        {!profile.verified && <Button type="button" variant="outline" size="sm" disabled={verifying} onClick={() => void verify()}>{verifying ? "Enviando…" : "Enviar enlace"}</Button>}
+        {!desktop && !profile.verified && <Button type="button" variant="outline" size="sm" disabled={verifying} onClick={() => void verify()}>{verifying ? "Enviando…" : "Enviar enlace"}</Button>}
       </div>
     </div>
   );
 }
+

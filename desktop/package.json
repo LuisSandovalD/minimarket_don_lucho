@@ -1,0 +1,57 @@
+{
+  "name": "minimarket-don-lucho-desktop",
+  "version": "1.0.2",
+  "private": true,
+  "description": "Aplicación local del mismo sistema Minimarket Don Lucho",
+  "author": "Minimarket Don Lucho",
+  "main": "main.cjs",
+  "scripts": {
+    "test": "node --test security.node.cjs local-config.node.cjs windows-crypto.node.cjs",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.12",
+    "@zxing/browser": "0.1.5"
+  },
+  "build": {
+    "appId": "pe.minimarket.donlucho.desktop",
+    "productName": "Minimarket Don Lucho",
+    "asar": true,
+    "files": [
+      "main.cjs",
+      "security.cjs",
+      "package.json",
+      "local-config.cjs",
+      "setup-window.cjs",
+      "setup-preload.cjs",
+      "setup.html",
+      "setup.css",
+      "setup-renderer.js",
+      "windows-crypto.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "../.desktop-stage",
+        "to": "runtime"
+      }
+    ],
+    "directories": {
+      "output": "../dist"
+    },
+    "win": {
+      "target": "nsis",
+      "artifactName": "Minimarket-Don-Lucho-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "npmRebuild": false
+  }
+}

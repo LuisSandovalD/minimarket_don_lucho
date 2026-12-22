@@ -1,5 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
+import { timingSafeEqual } from "node:crypto";
+import { desktopMode } from "@/lib/private-access";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { assertPrivateAccess, createSession, createToken, destroySession, hashPassword, hashToken, verifyPassword } from "@/lib/auth";
@@ -41,12 +43,33 @@ export async function loginAction(_: ActionResult | null, formData: FormData): P
 
 export async function logoutAction() { await destroySession(); redirect("/login"); }
 
+async function recoverDesktopPassword(email: string, formData: FormData) {
+  const expected = process.env.MDL_RECOVERY_HASH ?? "";
+  const code = String(formData.get("recoveryCode") ?? "").trim();
+  const actual = hashToken(code);
+  if (code.length !== 64 || !/^[a-f0-9]{64}$/.test(expected) || !timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(actual, "hex")) || email !== process.env.MDL_OWNER_EMAIL) {
+    throw new AppError("INVALID_RECOVERY", "Datos de recuperación incorrectos.", 403);
+  }
+  const user = await db.user.findUnique({ where: { email }, include: { roles: { include: { role: true } } } });
+  if (!user?.active || user.deletedAt || !user.roles.some(r => r.role.active && r.role.name === "ADMINISTRADOR")) throw new AppError("INVALID_RECOVERY", "Datos de recuperación incorrectos.", 403);
+  const token = createToken();
+  await db.$transaction(async tx => {
+    await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
+    await tx.passwordResetToken.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 10 * 60000) } });
+    await audit({ userId: user.id, action: "PASSWORD_RESET_REQUESTED", module: "auth", resource: "PasswordResetToken" }, tx);
+  });
+  return token;
+}
+
 export async function forgotPasswordAction(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  let desktopToken: string | undefined;
   try {
     await assertPrivateAccess();
     const { email } = forgotSchema.parse(Object.fromEntries(formData));
     const address = await clientIp();
     await Promise.all([rateLimit("forgot-account", email, 3, 3600), rateLimit("forgot-ip", address, 10, 3600)]);
+    if (desktopMode()) desktopToken = await recoverDesktopPassword(email, formData);
+    else {
     const user = await db.user.findUnique({ where: { email } });
     if (user?.active && !user.deletedAt) {
       await db.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
@@ -57,7 +80,9 @@ export async function forgotPasswordAction(_: ActionResult | null, formData: For
       await audit({ userId: user.id, action: "PASSWORD_RESET_REQUESTED", module: "auth", resource: "PasswordResetToken" });
     }
     return { success: true, data: undefined };
+    }
   } catch (error) { return failure(error); }
+  redirect("/reset-password?token=" + encodeURIComponent(desktopToken!));
 }
 
 export async function resetPasswordAction(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
@@ -81,3 +106,4 @@ export async function resetPasswordAction(_: ActionResult | null, formData: Form
     return { success: true, data: undefined };
   } catch (error) { return failure(error); }
 }
+

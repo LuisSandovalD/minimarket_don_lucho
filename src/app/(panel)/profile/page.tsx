@@ -23,7 +23,7 @@ export default async function Page() {
 
   return (
     <div className="module-page">
-      <ModuleHeader title="Perfil y seguridad" description="Administra tus datos personales, contraseña y dispositivos conectados." icon={UserRound} actions={<><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{profile.emailVerifiedAt?"Correo verificado":"Correo pendiente de verificación"}</span><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{sessions.length} {sessions.length===1?"sesión activa":"sesiones activas"}</span></>}/>
+      <ModuleHeader title="Perfil y seguridad" description="Administra tus datos personales, contraseña y dispositivos conectados." icon={UserRound} actions={<><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{process.env.MDL_DESKTOP_MODE === "1" && process.env.VERCEL !== "1" ? "Cuenta local" : profile.emailVerifiedAt?"Correo verificado":"Correo pendiente de verificación"}</span><span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">{sessions.length} {sessions.length===1?"sesión activa":"sesiones activas"}</span></>}/>
 
       <div className={`panel-stagger ${profileGrid}`}>
         <Card className="panel-surface min-w-0 rounded-2xl border shadow-sm">
@@ -83,3 +83,4 @@ export default async function Page() {
     </div>
   );
 }
+

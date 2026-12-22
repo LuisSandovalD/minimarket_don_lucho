@@ -19,7 +19,10 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
-    "audit:components": "node scripts/audit-components.mjs"
+    "audit:components": "node scripts/audit-components.mjs",
+    "desktop:build": "pwsh.exe -NoProfile -File scripts/build-desktop.ps1",
+    "desktop:test": "node --test desktop/security.node.cjs desktop/local-config.node.cjs desktop/windows-crypto.node.cjs",
+    "desktop:start": "npm --prefix desktop run start --"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

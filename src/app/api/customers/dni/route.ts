@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { desktopMode } from "@/lib/private-access";
 import { AppError } from "@/lib/errors";
 import { apiError, checkOrigin } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, data: { source: "local", id: customer.id, firstName: customer.firstName ?? "", lastName: customer.lastName ?? "", name: customer.legalName || [customer.firstName, customer.lastName].filter(Boolean).join(" ") } }, { headers });
     }
 
+    if (desktopMode()) throw new AppError("DNI_UNAVAILABLE", "Este DNI no se encuentra en la base local. Registra los datos manualmente.", 404);
     const token = env().ENDPOINT_PE_API_KEY?.trim();
     if (!token || token === "ep_live_TU_TOKEN_AQUI") throw new AppError("DNI_CONFIGURATION", "La consulta automática aún no está configurada. Puedes registrar manualmente.", 503);
     await rateLimit("customer-dni-external", actor.id, 10, 60);
@@ -29,3 +31,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, data: { source: "external", ...identity } }, { headers });
   } catch (error) { return apiError(error); }
 }
+
