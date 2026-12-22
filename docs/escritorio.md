@@ -28,3 +28,12 @@ Configuración > Copias de seguridad locales permite al administrador exportar u
 
 ## Antes de unir a main / usar en producción
 Comprueba la acción CI web y Windows Desktop. La prueba automatizada de arranque no equivale a una validación funcional completa en una PC limpia sin conexión. Después de instalar, desconecta la red y verifica inicio, cierre/reinicio, todos los roles, ventas, compras, inventario, caja, créditos, reportes, auditoría, exportaciones, cámara/lector USB, imágenes, recuperación y respaldo. Verifica que un navegador sin token no vea los datos y que no haya tráfico saliente. No migres ni reemplaces datos reales hasta superar las pruebas.
+
+## Prueba rápida desde VS Code (después de compilar una vez)
+Si ya existe `.desktop-stage/` y las dependencias de `desktop/`, puedes probar los cambios del proceso principal sin generar el instalador otra vez:
+
+```powershell
+npm --prefix desktop run start -- --test-profile
+```
+
+El perfil de pruebas es independiente y persistente (`%LOCALAPPDATA%/MinimarketDonLuchoDesktop-Test`); no usa la base de producción local ni la nube. Para abrir el perfil habitual omite `--test-profile`. Si el código de módulos, Prisma o Next cambia, debes volver a compilar el runtime antes de probarlos. La configuración cifrada de cada perfil se conserva al actualizar; ante un error de descifrado no se borra ni se reemplaza automáticamente la base. La comprobación de CI arranca y reabre el mismo perfil temporal para validar el descifrado después de reiniciar.

@@ -6,8 +6,9 @@
   "author": "Minimarket Don Lucho",
   "main": "main.cjs",
   "scripts": {
-    "test": "node --test security.node.cjs",
-    "dist": "electron-builder --win nsis --x64 --publish never"
+    "test": "node --test security.node.cjs local-config.node.cjs",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "start": "electron ."
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -21,7 +22,8 @@
     "files": [
       "main.cjs",
       "security.cjs",
-      "package.json"
+      "package.json",
+      "local-config.cjs"
     ],
     "extraResources": [
       {

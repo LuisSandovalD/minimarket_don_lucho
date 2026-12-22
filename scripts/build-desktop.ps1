@@ -106,9 +106,19 @@ try { Run 'npm.cmd' @('run','dist') } finally { Pop-Location }
 
 if ($SmokeTest) {
   $env:MDL_CI_SMOKE='1'
+  $smokeProfile=Join-Path ([System.IO.Path]::GetTempPath()) ("mdl-smoke-" + [Guid]::NewGuid().ToString('N'))
+  $env:MDL_SMOKE_PROFILE=$smokeProfile
   $exe=Get-Item 'dist/win-unpacked/Minimarket Don Lucho.exe'
-  $proc=Start-Process -FilePath $exe.FullName -ArgumentList '--smoke-test' -PassThru
-  if (!$proc.WaitForExit(240000)) { Stop-Process -Id $proc.Id -Force; throw 'Prueba de inicio agotó el tiempo.' }
-  if ($proc.ExitCode -ne 0) { throw "Prueba de inicio fallida: $($proc.ExitCode)" }
+  try {
+    foreach ($launch in @('--smoke-test','--smoke-test --smoke-reopen')) {
+      $proc=Start-Process -FilePath $exe.FullName -ArgumentList $launch -PassThru
+      if (!$proc.WaitForExit(240000)) { Stop-Process -Id $proc.Id -Force; throw 'Prueba de inicio/reinicio agotó el tiempo.' }
+      if ($proc.ExitCode -ne 0) { throw "Prueba de inicio/reinicio fallida: $($proc.ExitCode)" }
+    }
+    if (Test-Path $smokeProfile) { Remove-Item $smokeProfile -Recurse -Force -ErrorAction SilentlyContinue }
+    Write-Host 'Pruebas de inicio y reinicio con la misma configuración superadas.'
+  } finally {
+    Remove-Item Env:MDL_CI_SMOKE,Env:MDL_SMOKE_PROFILE -ErrorAction SilentlyContinue
+  }
 }
 Write-Host 'Compilación completa; busca el instalador en dist/.'
