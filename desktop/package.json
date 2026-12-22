@@ -1,12 +1,12 @@
 {
   "name": "minimarket-don-lucho-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Aplicación local del mismo sistema Minimarket Don Lucho",
   "author": "Minimarket Don Lucho",
   "main": "main.cjs",
   "scripts": {
-    "test": "node --test security.node.cjs local-config.node.cjs",
+    "test": "node --test security.node.cjs local-config.node.cjs windows-crypto.node.cjs",
     "dist": "electron-builder --win nsis --x64 --publish never",
     "start": "electron ."
   },
@@ -28,7 +28,8 @@
       "setup-preload.cjs",
       "setup.html",
       "setup.css",
-      "setup-renderer.js"
+      "setup-renderer.js",
+      "windows-crypto.cjs"
     ],
     "extraResources": [
       {

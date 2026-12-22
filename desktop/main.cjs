@@ -11,6 +11,7 @@ const {promisify}=require('node:util');
 const {secret,digest,localUrl,rendererUrl,headersFor}=require('./security.cjs');
 const {createConfigStore,newPendingConfig,finishSetup,ownerOf}=require('./local-config.cjs');
 const {openSetup}=require('./setup-window.cjs');
+const {createWindowsCrypto}=require('./windows-crypto.cjs');
 const exec=promisify(execFile);
 if(process.platform!=='win32'){app.whenReady().then(()=>{dialog.showErrorBox('Minimarket Don Lucho','Esta compilación requiere Windows.');app.quit();});}
 else{
@@ -18,10 +19,15 @@ else{
   const testProfile=!smoke && process.argv.includes('--test-profile');
   const sharedSmoke=smoke && process.env.MDL_SMOKE_PROFILE;
   const smokeDir=smoke?(sharedSmoke?path.resolve(sharedSmoke):fss.mkdtempSync(path.join(os.tmpdir(),'mdl-smoke-'))):null;
-  if(sharedSmoke && (path.dirname(smokeDir).toLowerCase()!==path.resolve(os.tmpdir()).toLowerCase() || !/^mdl-smoke-[a-f0-9-]+$/i.test(path.basename(smokeDir))))throw Error('Perfil de pruebas inválido.');
+  if(smoke)process.on('uncaughtException',()=>{console.error('Error de arranque del proceso principal de prueba.');app.exit(1);});
+  if(sharedSmoke){
+    const canonical=p=>fss.realpathSync.native(p).toLowerCase();
+    if(canonical(path.dirname(smokeDir))!==canonical(os.tmpdir()) || !/^mdl-smoke-[a-f0-9-]+$/i.test(path.basename(smokeDir)))throw Error('Perfil de pruebas inválido.');
+  }
   // Fix the profile before taking the lock or initializing Chromium storage.
   const profileDir=smokeDir||path.join(process.env.LOCALAPPDATA||app.getPath('appData'),testProfile?'MinimarketDonLuchoDesktop-Test':'MinimarketDonLuchoDesktop');
   fss.mkdirSync(profileDir,{recursive:true});
+  if(smoke)fss.appendFileSync(path.join(profileDir,'startup.log'),new Date().toISOString()+' Proceso principal: inicio\n');
   app.setPath('userData',profileDir);
   if(!app.requestSingleInstanceLock()){app.quit();}
   else{
@@ -43,7 +49,7 @@ else{
   const bin=n=>path.join(pg,n+'.exe');
   const run=async(file,args,opts={})=>{try{return await exec(file,args,{windowsHide:true,timeout:180000,maxBuffer:4*1024*1024,...opts});}catch(e){throw Error(`${path.basename(file)}: operación local fallida (${e.code??'error'}).`);}};
   const port=()=>new Promise((resolve,reject)=>{const s=net.createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(()=>resolve(n));});});
-  const store=createConfigStore({safeStorage,config,data,makeConfig:newPendingConfig});
+  const store=createConfigStore({safeStorage:createWindowsCrypto({legacySafeStorage:safeStorage}),config,data,makeConfig:newPendingConfig});
   const {load,save}=store;
   async function stopPg(){if(!pgRunning)return;try{await run(bin('pg_ctl'),['-D',data,'-m','fast','-w','-t','30','stop'],{timeout:40000});}finally{pgRunning=false;}}
   async function startPg(c,p){

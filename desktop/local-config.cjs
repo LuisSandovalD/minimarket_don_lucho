@@ -72,7 +72,7 @@ function createConfigStore({safeStorage,config,data,makeConfig}){
     if(cipher!==undefined){
       let decrypted;
       try{decrypted=await safeStorage.decryptStringAsync(cipher);}
-      catch{throw Error('No se pudo descifrar la configuración local. Usa la misma cuenta de Windows; los datos originales se conservan. Para una prueba vacía, usa --test-profile.');}
+      catch{throw Error('No se pudo descifrar la configuración local anterior. Los datos originales se conservan. Inicia con la misma cuenta de Windows; si es una instalación de prueba sin datos reales, respalda el perfil antes de crear uno nuevo.');}
       if(decrypted.isTemporarilyUnavailable)throw Error('El cifrado de Windows no está disponible temporalmente. Intenta de nuevo sin cambiar tu perfil.');
       let c;
       try{c=JSON.parse(decrypted.result);}catch{throw Error('Configuración local ilegible. Se conserva el archivo original.');}

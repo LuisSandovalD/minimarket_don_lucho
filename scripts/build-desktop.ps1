@@ -107,6 +107,7 @@ try { Run 'npm.cmd' @('run','dist') } finally { Pop-Location }
 if ($SmokeTest) {
   $env:MDL_CI_SMOKE='1'
   $smokeProfile=Join-Path ([System.IO.Path]::GetTempPath()) ("mdl-smoke-" + [Guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $smokeProfile -Force | Out-Null
   $env:MDL_SMOKE_PROFILE=$smokeProfile
   $exe=Get-Item 'dist/win-unpacked/Minimarket Don Lucho.exe'
   try {
@@ -116,13 +117,15 @@ if ($SmokeTest) {
       # Each launch must complete a new successful login, even if the process exits cleanly.
       $previousCount=0
       if (Test-Path $startupLog) { $previousCount=@(Get-Content $startupLog).Count }
-      $proc=Start-Process -FilePath $exe.FullName -ArgumentList $launch -PassThru
+      $diagnostic=Join-Path $smokeProfile ('electron-'+$previousCount+'.stderr.log')
+      $proc=Start-Process -FilePath $exe.FullName -ArgumentList $launch -PassThru -RedirectStandardError $diagnostic
       try {
         if (!$proc.WaitForExit(300000)) { Stop-Process -Id $proc.Id -Force; throw 'Prueba de inicio/reinicio agotó el tiempo.' }
         if ($proc.ExitCode -ne 0) { throw "Prueba de inicio/reinicio fallida: $($proc.ExitCode)" }
         if (!(Test-Path $startupLog) -or !((Get-Content $startupLog | Select-Object -Skip $previousCount) -match 'Administrador de prueba: sesión comprobada')) { throw 'La sesión de prueba no llegó al panel.' }
       } finally {
         if (Test-Path $startupLog) { Get-Content $startupLog | Select-Object -Skip $previousCount | Write-Host }
+        if (Test-Path $diagnostic) { if (Select-String -Path $diagnostic -Pattern 'Error de arranque del proceso principal de prueba.' -Quiet) { Write-Host 'El proceso principal falló antes de completar el inicio.' } }
       }
     }
     if (Test-Path $smokeProfile) { Remove-Item $smokeProfile -Recurse -Force -ErrorAction SilentlyContinue }
