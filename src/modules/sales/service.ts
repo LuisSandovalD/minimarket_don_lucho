@@ -63,7 +63,7 @@ export async function createSaleAs(raw: unknown, actor: SaleActor, syncContext?:
         create:{id:deviceId,installationId:process.env.MDL_SYNC_INSTALLATION_ID||randomUUID(),name:"Minimarket Don Lucho",platform:"WINDOWS",deviceType:"DESKTOP",appVersion:process.env.npm_package_version||"1.0.0",protocolVersion:1,status:"AUTHORIZED",authorizedAt:new Date(),lastSeenAt:new Date()},
         update:{lastSeenAt:new Date()},
       });
-      await tx.syncOutboxEvent.create({data:{operationId:input.idempotencyKey,deviceId,entityType:"Sale",entityId:sale.id,action:"CREATE",payload:{kind:"SALE_CREATE",operationId:input.idempotencyKey,entityId:sale.id,createdAt:sale.createdAt.toISOString(),payload:input},status:"PENDING"}});
+      await tx.syncOutboxEvent.create({data:{operationId:input.idempotencyKey,deviceId,userId,entityType:"Sale",entityId:sale.id,action:"CREATE",payload:{kind:"SALE_CREATE",operationId:input.idempotencyKey,entityId:sale.id,createdAt:sale.createdAt.toISOString(),payload:input},status:"PENDING"}});
       }
     }
     return sale;

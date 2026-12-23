@@ -1029,7 +1029,7 @@ model SyncOutboxEvent {
   id             String           @id @default(uuid())
   operationId    String           @unique
   deviceId       String
-  userId         String?
+  userId         String
   entityType     String
   entityId       String
   action         String

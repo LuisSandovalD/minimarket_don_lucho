@@ -7,6 +7,10 @@ import { db as transferDb } from "@/lib/db";
 import { capture, applySnapshot } from "./database";
 import { mergeSnapshots } from "./merge";
 import { revision } from "./model";
+import { createSaleAs } from "@/modules/sales/service";
+
+vi.mock("@/lib/auth", () => ({ requirePermission: vi.fn() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 vi.mock("@/lib/db", async()=>{
   const {PrismaClient}=await import("@prisma/client");
@@ -126,5 +130,38 @@ describe.skipIf(!enabled)("Réplica real en dos esquemas PostgreSQL aislados",()
     expect(await call({action:"download",revision:revision(merged)})).toMatchObject({unchanged:true});
     await call({action:"release",id:download.id});
   },120000);
+
+
+  it("registra una venta en efectivo en escritorio vinculado con el usuario real y sin duplicarla", async () => {
+    const b = web!;
+    const unique = randomUUID();
+    const owner = await b.user.create({ data: { name: "Dueño", email: `owner-${unique}@example.test`, passwordHash: "test-only" } });
+    const seller = await b.user.create({ data: { name: "Cajero", email: `seller-${unique}@example.test`, passwordHash: "test-only" } });
+    const device = await b.syncDevice.create({ data: { installationId: randomUUID(), name: "Escritorio vinculado", platform: "WINDOWS", deviceType: "DESKTOP", appVersion: "1.1.0", status: "AUTHORIZED", userId: owner.id } });
+    const register = await b.cashRegister.create({ data: { name: `Caja ${unique}` } });
+    const session = await b.cashSession.create({ data: { cashRegisterId: register.id, userId: seller.id, openingAmount: 10 } });
+    const customer = await b.customer.create({ data: { firstName: "Cliente", lastName: "Venta de prueba" } });
+    const unit = await b.unitOfMeasure.create({ data: { name: "Unidad prueba", symbol: unique, type: "QUANTITY" } });
+    const product = await b.product.create({ data: { sku: `VENTA-${unique}`, name: "Harina", unitOfMeasureId: unit.id, salePrice: 1.50, stock: 24 } });
+    const payload = { idempotencyKey: randomUUID(), customerId: customer.id, items: [{ productId: product.id, quantity: 1, unitPrice: 1.50 }], payments: [{ method: "CASH", amount: 1.50, receivedAmount: 1.50 }] };
+    const actor = { id: seller.id, permissions: ["sales.create"] };
+    vi.stubEnv("MDL_DESKTOP_MODE", "1");
+    vi.stubEnv("MDL_SYNC_DEVICE_ID", device.id);
+    vi.stubEnv("MDL_SYNC_CODE_NAMESPACE", "abcdef123456");
+    try {
+      const sale = await createSaleAs(payload, actor);
+      expect(sale.total.toString()).toBe("1.5");
+      expect(sale.status).toBe("COMPLETED");
+      expect((await createSaleAs(payload, actor)).id).toBe(sale.id);
+      expect(await b.sale.count({ where: { idempotencyKey: payload.idempotencyKey } })).toBe(1);
+      expect((await b.product.findUniqueOrThrow({ where: { id: product.id } })).stock.toString()).toBe("23");
+      expect(await b.inventoryMovement.count({ where: { referenceId: sale.id, type: "SALE", userId: seller.id } })).toBe(1);
+      expect(await b.cashMovement.findMany({ where: { referenceId: sale.id, type: "SALE" } })).toMatchObject([{ cashSessionId: session.id, userId: seller.id, paymentMethod: "CASH" }]);
+      expect(await b.syncOutboxEvent.findUniqueOrThrow({ where: { operationId: payload.idempotencyKey } })).toMatchObject({ deviceId: device.id, userId: seller.id, entityId: sale.id, status: "PENDING" });
+      expect(await b.auditLog.count({ where: { userId: seller.id, resourceId: sale.id, module: "sales", action: "CREATE" } })).toBe(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 30000);
 
 });
