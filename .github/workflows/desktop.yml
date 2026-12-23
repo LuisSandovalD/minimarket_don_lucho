@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - 'v*.*.*'
+    branches:
+      - 'feature/multiplatform-sync'
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'desktop/package.json'
   workflow_dispatch:
     inputs:
       version:
@@ -20,6 +25,9 @@ concurrency:
 
 jobs:
   release:
+    # Manual/tag releases remain available. On the integration branch, release
+    # only commits explicitly marked for publication (never an ordinary push).
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || (github.ref == 'refs/heads/feature/multiplatform-sync' && contains(github.event.head_commit.message, '[release-desktop]'))
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -27,8 +35,10 @@ jobs:
 
       - name: Determinar versión
         shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart('v') } else { "${{ inputs.version }}" }
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart('v') } elseif ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch") { $env:REQUESTED_VERSION } else { (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version }
           if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') { throw "Versión SemVer inválida: $version" }
           "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
           git tag --list "v$version" | Out-Null
@@ -38,8 +48,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view "v$env:RELEASE_VERSION" *> $null
-          if ($LASTEXITCODE -eq 0) { throw "La versión v$env:RELEASE_VERSION ya existe." }
+          # gh returns 1 for a missing release. GitHub's PowerShell wrapper
+          # otherwise propagates that exit code even though absence is expected.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $result = gh release view "v$env:RELEASE_VERSION" 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          if ($code -eq 0) { throw "La versión v$env:RELEASE_VERSION ya existe." }
+          if ($result -notmatch '(?i)release not found|HTTP 404') { throw "No se pudo verificar la inexistencia de la publicación (código $code)." }
+          Write-Host "Versión disponible para publicación."
+          exit 0
 
       - uses: actions/setup-node@v4
         with:
@@ -57,21 +74,27 @@ jobs:
         shell: pwsh
         run: ./scripts/build-desktop.ps1 -SmokeTest
 
-      - name: Publicar instalador y metadatos
-        working-directory: desktop
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run dist:release
-
       - name: Comprobar artefactos de actualización
         shell: pwsh
         run: |
-          $exe = Get-ChildItem dist -Filter "Minimarket-Don-Lucho-Setup-$env:RELEASE_VERSION.exe" | Select-Object -First 1
-          if (!$exe) { throw "No se generó el instalador." }
-          if (!(Test-Path "dist/latest.yml")) { throw "No se generó latest.yml." }
-          if (!(Test-Path "dist/$($exe.BaseName).exe.blockmap") -and !(Get-ChildItem dist -Filter "*.blockmap")) { throw "No se generó el blockmap." }
+          $exe = Get-Item "dist/Minimarket-Don-Lucho-Setup-$env:RELEASE_VERSION.exe"
+          $metadata = Get-Item "dist/latest.yml"
+          $blockmap = Get-Item "$($exe.FullName).blockmap"
+          if (!$exe.Length -or !$metadata.Length -or !$blockmap.Length) { throw "Artefactos de actualización incompletos." }
+          $yaml = Get-Content $metadata.FullName -Raw
+          $sha512 = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $exe.FullName -Algorithm SHA512).Hash))
+          if (!$yaml.Contains($exe.Name) -or !$yaml.Contains($sha512) -or !$yaml.Contains("version: $env:RELEASE_VERSION")) { throw "latest.yml no coincide con el instalador probado." }
+
+      - name: Publicar instalador y metadatos verificados
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $exe = "dist/Minimarket-Don-Lucho-Setup-$env:RELEASE_VERSION.exe"
+          # Upload the exact installer tested above, not a second build.
+          # For branch runs, create the release tag on this exact commit.
+          gh release create "v$env:RELEASE_VERSION" $exe "$exe.blockmap" "dist/latest.yml" --target $env:GITHUB_SHA --title "Minimarket Don Lucho $env:RELEASE_VERSION" --notes "Instalador Windows x64 y metadatos de actualización automática, verificados en CI." --latest
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo publicar la versión." }
 
       - name: Guardar artefactos
         uses: actions/upload-artifact@v4
