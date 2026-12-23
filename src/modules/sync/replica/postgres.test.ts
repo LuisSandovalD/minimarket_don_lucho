@@ -1,9 +1,20 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { randomBytes, randomUUID } from "node:crypto";
+import { encodeTransfer, decodeTransfer } from "./transport";
+import { exchange, transferSchema } from "./transfer-service";
+import { db as transferDb } from "@/lib/db";
 import { capture, applySnapshot } from "./database";
 import { mergeSnapshots } from "./merge";
 import { revision } from "./model";
 
+vi.mock("@/lib/db", async()=>{
+  const {PrismaClient}=await import("@prisma/client");
+  const url=process.env.REPLICA_TEST_WEB_URL;
+  const parsed=url?new URL(url):null;
+  const safe=parsed&&["localhost","127.0.0.1"].includes(parsed.hostname)&&parsed.pathname==="/minimarket_replica_test"&&parsed.searchParams.get("schema")==="replica_web";
+  return {db:new PrismaClient({datasourceUrl:safe?url:"postgresql://postgres:postgres@127.0.0.1:5432/minimarket_replica_test?schema=replica_web"})};
+});
 const localUrl=process.env.REPLICA_TEST_LOCAL_URL;
 const webUrl=process.env.REPLICA_TEST_WEB_URL;
 const safe=(url:string|undefined)=>{
@@ -14,7 +25,7 @@ const safe=(url:string|undefined)=>{
 const enabled=safe(localUrl)&&safe(webUrl)&&localUrl!==webUrl;
 const local=enabled?new PrismaClient({datasourceUrl:localUrl}):null;
 const web=enabled?new PrismaClient({datasourceUrl:webUrl}):null;
-afterAll(async()=>{await local?.$disconnect();await web?.$disconnect();});
+afterAll(async()=>{await local?.$disconnect();await web?.$disconnect();await transferDb.$disconnect();});
 
 describe.skipIf(!enabled)("Réplica real en dos esquemas PostgreSQL aislados",()=>{
   it("concilia productos, inventario, venta, caja y fiado con IDs de catálogos y usuarios distintos",async()=>{
@@ -64,4 +75,56 @@ describe.skipIf(!enabled)("Réplica real en dos esquemas PostgreSQL aislados",()
     expect((await a.product.findUnique({where:{id:p.id}}))?.stock.toString()).toBe("8");
     expect((await b.product.findUnique({where:{id:p.id}}))?.stock.toString()).toBe("8");
   },90000);
+  it("transporta una réplica grande en bloques, comprueba el dueño y no aplica entregas incompletas",async()=>{
+    const b=web!;
+    const device=await b.syncDevice.create({data:{installationId:randomUUID(),name:"Replica test",platform:"WINDOWS",deviceType:"DESKTOP",appVersion:"1.1.0",status:"AUTHORIZED"}});
+    const other=await b.syncDevice.create({data:{installationId:randomUUID(),name:"Other",platform:"WINDOWS",deviceType:"DESKTOP",appVersion:"1.1.0",status:"AUTHORIZED"}});
+    const call=(body:unknown,deviceId=device.id)=>exchange(deviceId,transferSchema.parse(body));
+    const before=(await b.$transaction(capture)).snapshot;
+    const merged=structuredClone(before);
+    const imageId=randomUUID();
+    const bytes=Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),randomBytes(4_000_000)]);
+    await local!.localAsset.create({data:{id:imageId,contentType:"image/png",data:bytes}});
+    const localCapture=(await local!.$transaction(capture)).snapshot;
+    merged.LocalAsset.push(localCapture.LocalAsset.find(asset=>asset.id===imageId)!);
+    const pending={id:randomUUID(),expectedRevision:revision(before),merged};
+    const packed=encodeTransfer(pending);
+    expect(packed.manifest.chunks).toBeGreaterThan(1);
+    const stage=async(incomplete:boolean)=>{
+      const start=await call({action:"upload",manifest:packed.manifest});
+      if(!("id" in start))throw Error("expected transfer");
+      const id=start.id;
+      await expect(call({action:"write",id,index:0,data:packed.parts[0].toString("base64")},other.id)).rejects.toThrow(/no pertenece/);
+      for(const [index,part] of packed.parts.entries()){
+        if(incomplete&&index>0)break;
+        const body={action:"write",id,index,data:part.toString("base64")};
+        await call(body);
+        if(index===0)await call(body); // identical retry
+      }
+      return id;
+    };
+    const incomplete=await stage(true);
+    await expect(call({action:"commit",id:incomplete})).rejects.toThrow(/Faltan bloques/);
+    expect(await b.localAsset.findUnique({where:{id:imageId}})).toBeNull();
+    expect(await b.businessReplicaReceipt.findUnique({where:{id:pending.id}})).toBeNull();
+    const completed=await call({action:"commit",id:await stage(false)});
+    expect(completed).toMatchObject({id:pending.id,revision:revision(merged)});
+    expect(Buffer.from((await b.localAsset.findUniqueOrThrow({where:{id:imageId}})).data).equals(bytes)).toBe(true);
+    // Confirmation lost after cloud commit: upload again, same business receipt.
+    expect(await call({action:"commit",id:await stage(false)})).toEqual(completed);
+    expect(await b.businessReplicaReceipt.count({where:{id:pending.id}})).toBe(1);
+    const download=await call({action:"download"});
+    if(!("manifest" in download)||!("id" in download))throw Error("expected download");
+    await expect(call({action:"read",id:download.id,index:0},other.id)).rejects.toThrow(/no pertenece/);
+    const parts:Buffer[]=[];
+    for(let i=0;i<download.manifest.chunks;i++){
+      const block=await call({action:"read",id:download.id,index:i});
+      if(!("data" in block)||typeof block.data!=="string")throw Error("expected part");
+      parts.push(Buffer.from(block.data,"base64"));
+    }
+    expect(decodeTransfer(download.manifest,parts)).toMatchObject({revision:revision(merged)});
+    expect(await call({action:"download",revision:revision(merged)})).toMatchObject({unchanged:true});
+    await call({action:"release",id:download.id});
+  },120000);
+
 });

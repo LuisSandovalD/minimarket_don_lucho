@@ -1131,3 +1131,28 @@ model BusinessReplicaReceipt {
 
   @@index([deviceId, createdAt])
 }
+
+// Temporary, device-scoped transport. Business reconciliation still uses the
+// durable receipt and a single serializable transaction.
+model BusinessReplicaTransfer {
+  id        String   @id
+  deviceId  String
+  direction String
+  size      Int
+  hash      String
+  chunks    Int
+  expiresAt DateTime
+  parts     BusinessReplicaChunk[]
+
+  @@unique([deviceId, direction])
+  @@index([expiresAt])
+}
+
+model BusinessReplicaChunk {
+  transferId String
+  index      Int
+  data       Bytes
+  transfer   BusinessReplicaTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  @@id([transferId, index])
+}

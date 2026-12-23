@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { transact } from "@/lib/transaction";
+import { transact as standardTransact } from "@/lib/transaction";
 import { AppError } from "@/lib/errors";
 import { capture, applySnapshot, materialize } from "./database";
 import { mergeSnapshots } from "./merge";
 import { ensureSnapshot, revision, digest, type Snapshot, TABLES, keyOf, equalRow } from "./model";
+
+const transact = <T>(work:(tx:Prisma.TransactionClient)=>Promise<T>) => standardTransact(work,undefined,45000);
 
 type Pending = { id: string; expectedRevision: string; observed: Snapshot; merged: Snapshot; revision: string };
 const STATE_ID = "business-v2";

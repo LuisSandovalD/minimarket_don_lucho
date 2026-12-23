@@ -59,6 +59,8 @@ jobs:
           REPLICA_TEST_LOCAL_URL: postgresql://postgres:postgres@127.0.0.1:5432/minimarket_replica_test?schema=replica_local
           REPLICA_TEST_WEB_URL: postgresql://postgres:postgres@127.0.0.1:5432/minimarket_replica_test?schema=replica_web
 
+      - run: npm run desktop:test
+
       - run: npm run build
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/minimarket

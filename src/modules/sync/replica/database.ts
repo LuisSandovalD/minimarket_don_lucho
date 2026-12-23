@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { AppError } from "@/lib/errors";
-import { TABLES, type Row, type Snapshot, type Table, metadata, logicalId, userKey, keyOf, equalRow, ensureSnapshot, revision, MAX_SNAPSHOT_ROWS } from "./model";
+import { TABLES, type Row, type Snapshot, type Table, metadata, logicalId, userKey, keyOf, equalRow, ensureSnapshot, revision, MAX_SNAPSHOT_ROWS, MAX_SNAPSHOT_BYTES } from "./model";
 
 const quote = (name: string) => '"' + name.replace(/"/g, '""') + '"';
 type IdMap = Map<string, string>;
@@ -52,8 +52,28 @@ function rawQuery(table: Table) {
 }
 
 export async function capture(tx: Prisma.TransactionClient): Promise<Capture> {
-  const rows = await tx.$queryRawUnsafe<{table: Table; row: Row}[]>(TABLES.map(rawQuery).join(" UNION ALL "));
-  if (rows.length > MAX_SNAPSHOT_ROWS) throw new AppError("REPLICA_TOO_LARGE", "Hay demasiados registros para una conciliación atómica.",413);
+  const rows: {table:Table;row:Row}[]=[];
+  // Keep image bytes out of the large UNION query. Page by stable primary key
+  // within the same serializable snapshot; no row can be skipped or duplicated.
+  const tables=TABLES.filter(table=>table!=="LocalAsset");
+  for(let i=0;i<tables.length;i+=8) {
+    const group=await tx.$queryRawUnsafe<{table:Table;row:Row}[]>(tables.slice(i,i+8).map(rawQuery).join(" UNION ALL "));
+    for(const item of group)rows.push(item);
+    if(rows.length>MAX_SNAPSHOT_ROWS)throw new AppError("REPLICA_TOO_LARGE","Hay demasiados registros para una conciliación atómica.",413);
+  }
+  let cursor:string|null=null;
+  let assetBytes=0;
+  while(true){
+    const assets: {table:Table;row:Row}[]=await tx.$queryRawUnsafe(
+      `SELECT 'LocalAsset' AS "table", to_jsonb(t) || jsonb_build_object('data',t."data"::text) AS "row" FROM "LocalAsset" t WHERE ($1::text IS NULL OR t."id">$1::text) ORDER BY t."id" LIMIT 8`,cursor);
+    for(const asset of assets){
+      assetBytes+=String(asset.row.data).length;
+      rows.push(asset);
+      if(rows.length>MAX_SNAPSHOT_ROWS||assetBytes>MAX_SNAPSHOT_BYTES)throw new AppError("REPLICA_TOO_LARGE","La réplica supera el límite de seguridad. No se modificó ningún registro.",413);
+    }
+    if(assets.length<8)break;
+    cursor=String(assets[assets.length-1].row.id);
+  }
   const users = await tx.user.findMany({ select: { id:true, email:true } });
   return canonicalize(rows,users);
 }
@@ -121,10 +141,23 @@ function upsertSql(table: Table) {
   return `INSERT INTO ${quote(table)} (${fields.join(",")}) SELECT ${fields.join(",")} FROM jsonb_populate_recordset(NULL::${quote(table)}, $1::jsonb) ON CONFLICT (${primary.join(",")}) ${update.length ? "DO UPDATE SET " + update.join(",") : "DO NOTHING"}`;
 }
 
+function* batches(rows:Row[]) {
+  let batch:Row[]=[],size=2;
+  for(const row of rows){
+    const bytes=Buffer.byteLength(JSON.stringify(row))+1;
+    if(batch.length&&(size+bytes>3_000_000||batch.length>=2000)){
+      yield JSON.stringify(batch);batch=[];size=2;
+    }
+    batch.push(row);size+=bytes;
+  }
+  if(batch.length)yield JSON.stringify(batch);
+}
+
 export async function applySnapshot(tx: Prisma.TransactionClient, current: Capture, target: Snapshot) {
   ensureSnapshot(target);
   const {upserts,deletes} = materialize(current,target);
-  if (deletes.AuditLog.length || upserts.AuditLog.some(row => current.snapshot.AuditLog.some(old => old.id === row.id))) {
+  const oldAuditIds=new Set(current.snapshot.AuditLog.map(row=>row.id));
+  if (deletes.AuditLog.length || upserts.AuditLog.some(row => oldAuditIds.has(row.id))) {
     throw new AppError("REPLICA_CONFLICT","No se permite modificar o borrar el historial de auditoría mediante sincronización.",409);
   }
   await tx.$executeRawUnsafe("SET CONSTRAINTS ALL DEFERRED");
@@ -132,11 +165,11 @@ export async function applySnapshot(tx: Prisma.TransactionClient, current: Captu
   // The FK checks are deferred, but unique constraints and all normal types
   // remain active. The caller's transaction rolls back on ANY failure.
   for (const table of TABLES) if (upserts[table].length) {
-    await tx.$executeRawUnsafe(upsertSql(table), JSON.stringify(upserts[table]));
+    for(const batch of batches(upserts[table]))await tx.$executeRawUnsafe(upsertSql(table), batch);
   }
   for (const table of [...TABLES].reverse()) if (deletes[table].length) {
     const conditions = metadata[table].pk.map(field => `t.${quote(field)} = d.${quote(field)}`).join(" AND ");
-    await tx.$executeRawUnsafe(`DELETE FROM ${quote(table)} t USING jsonb_populate_recordset(NULL::${quote(table)}, $1::jsonb) d WHERE ${conditions}`, JSON.stringify(deletes[table]));
+    for(const batch of batches(deletes[table]))await tx.$executeRawUnsafe(`DELETE FROM ${quote(table)} t USING jsonb_populate_recordset(NULL::${quote(table)}, $1::jsonb) d WHERE ${conditions}`, batch);
   }
   // Verify what was actually written (including cascades and triggers) before
   // committing. A silently dropped related record is never acknowledged.

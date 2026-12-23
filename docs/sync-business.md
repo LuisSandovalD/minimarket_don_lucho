@@ -1,4 +1,4 @@
-# Conciliación comercial de escritorio (1.0.9)
+# Conciliación comercial de escritorio (1.1.0)
 
 El protocolo de conciliación comercial se negocia por las nuevas rutas
 `/api/v1/sync/replica/*`. Es independiente de las rutas antiguas de reproducción de
@@ -26,11 +26,18 @@ instalar la versión de escritorio sin borrar el perfil ni PostgreSQL local.
   nuevas ediciones locales posteriores a la preparación.
 - Las imágenes almacenadas como LocalAsset se replican dentro del intercambio;
   las imágenes externas conservan sus URL (no se descargan a una caché offline).
-- Para evitar aplicar transacciones incompletas, esta versión impone un límite
-  de 3.5 MB y 35 000 registros al estado comercial completo. Se compara la
-  revisión antes de transferir estados iguales. Las bases mayores requieren
-  transferencia segmentada y posterior commit atómico. Si se supera el límite,
-  no se acepta una conciliación parcial.
+- El transporte 1.1.0 comprime la réplica y usa bloques de 512 KiB. Cada
+  transferencia se limita al dispositivo autorizado y caduca a los 30 minutos.
+  El servidor verifica tamaño, orden, SHA-256 y descompresión acotada antes de
+  conciliar en una sola transacción. No se aplica ningún bloque aislado. Las
+  interrupciones permiten reiniciar el transporte sin borrar el pendiente
+  comercial ni duplicar una conciliación ya confirmada.
+- El límite agregado de seguridad es 96 MiB de JSON y 150 000 registros; no
+  es el límite de una solicitud HTTP. Si la base crece por encima de ese
+  límite, será necesario implementar conciliación incremental. La ruta antigua
+  tiene un límite de 3,5 MB y solicita actualizar el escritorio si se supera.
+  Los bloques temporales se eliminan al finalizar o al iniciar una nueva
+  transferencia del dispositivo; las transferencias caducadas no se aceptan.
 - Los conflictos se muestran en el centro de sincronización. La resolución
   asistida de conflictos complejos (SKU preexistentes, cuentas faltantes,
   saldos modificados simultáneamente) requiere revisión humana.

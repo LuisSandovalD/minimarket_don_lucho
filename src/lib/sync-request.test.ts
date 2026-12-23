@@ -13,6 +13,9 @@ describe("Excepciones de origen limitadas a clientes nativos", () => {
     const auth = { authorization: `${scheme} ${token}` };
     expect(nativeCloudSyncRequest(req("/api/v1/sync/ack", "POST", auth))).toBe(true);
     expect(nativeCloudSyncRequest(req("/api/v1/sync/push", "POST", auth))).toBe(true);
+    expect(nativeCloudSyncRequest(req("/api/v1/sync/replica/transfer", "POST", auth))).toBe(true);
+    expect(nativeCloudSyncRequest(req("/api/v1/sync/replica/transfer", "GET", auth))).toBe(false);
+    expect(nativeCloudSyncRequest(req("/api/v1/sync/replica/transfer", "POST"))).toBe(false);
     expect(nativeCloudSyncRequest(req("/api/v1/sync/pairing", "POST", auth))).toBe(false);
     expect(nativeCloudSyncRequest(req("/api/v1/sync/devices/abc", "PATCH", auth))).toBe(false);
     expect(nativeCloudSyncRequest(req("/api/v1/sync/conflicts", "GET", auth))).toBe(false);

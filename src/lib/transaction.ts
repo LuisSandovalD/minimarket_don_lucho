@@ -4,7 +4,7 @@ import { db } from "./db";
 import { AppError } from "./errors";
 type TransactionContext = { deviceId?: string; operationId?: string; userId?: string; suppressSync?: boolean };
 
-export async function transact<T>(work: (tx: Prisma.TransactionClient) => Promise<T>, context?: TransactionContext) {
+export async function transact<T>(work: (tx: Prisma.TransactionClient) => Promise<T>, context?: TransactionContext, timeout = 20000) {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       return await db.$transaction(async tx => {
@@ -16,7 +16,7 @@ export async function transact<T>(work: (tx: Prisma.TransactionClient) => Promis
             set_config('mdl.sync_suppress', ${context.suppressSync ? "1" : "0"}, true)`;
         }
         return work(tx);
-      }, { isolationLevel: "Serializable", timeout: 20000 });
+      }, { isolationLevel: "Serializable", timeout });
     }
     catch (error) { if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !["P2034", "P2002"].includes(error.code) || attempt === 3) throw error; }
   }

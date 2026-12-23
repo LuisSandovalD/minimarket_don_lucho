@@ -1,6 +1,7 @@
 'use strict';
 const {ipcMain}=require('electron');
 const {randomUUID}=require('node:crypto');
+const {getReplica,commitReplica}=require('./replica-transfer.cjs');
 
 function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
   const channels={status:'mdl:sync:status',link:'mdl:sync:link',sync:'mdl:sync:sync'};
@@ -45,7 +46,7 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
       const data=await json(`${url}/api/v1/sync/status`,{headers:{authorization:deviceAuthorization()}});
       if(!data.data?.ownerEmail)throw Error('Actualiza primero la versión web: el servidor no confirma el correo del administrador.');
       if(data.data.ownerEmail.toLowerCase()!==ownerEmail.toLowerCase())throw Object.assign(Error('La cuenta web vinculada no coincide con el administrador inicial del equipo. Verifica la cuenta y genera un nuevo código.'),{code:'OWNER_MISMATCH'});
-      status={...status,cloudConnected:true,linked:true,needsRelink:false,device:c.sync.deviceId,serverCursor:data.data?.serverCursor||'0',conflicts:Math.max(status.conflicts||0,Number(data.data?.conflicts||0))};
+      status={...status,cloudConnected:true,linked:true,needsRelink:false,device:c.sync.deviceId,serverCursor:data.data?.serverCursor||'0'};
       // A previous local registration may have failed after the cloud issued the token.
       if(status.localConnected){
         try{await registerLocal();}catch(error){status={...status,lastError:'Vinculación local: '+error.message};}
@@ -82,11 +83,13 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
       const url=centralUrl(),deviceId=c.sync.deviceId;
       const localGet=path=>json(origin+'/api/desktop-sync/replica/'+path,{headers:{'X-MDL-Desktop':token}});
       const localPost=(path,body)=>json(origin+'/api/desktop-sync/replica/'+path,{method:'POST',headers:{'X-MDL-Desktop':token,'content-type':'application/json'},body:JSON.stringify(body)});
-      const cloudGet=()=>json(url+'/api/v1/sync/replica/snapshot'+(status.revision?'?revision='+encodeURIComponent(status.revision):''),{headers:{authorization:deviceAuthorization()}});
-      const cloudCommit=body=>json(url+'/api/v1/sync/replica/commit',{method:'POST',headers:{authorization:deviceAuthorization(),'content-type':'application/json'},body:JSON.stringify(body)});
+      const call=async body=>(await json(url+'/api/v1/sync/replica/transfer',{method:'POST',headers:{authorization:deviceAuthorization(),'content-type':'application/json'},body:JSON.stringify(body)})).data;
+      const report=syncNotice=>{status={...status,syncNotice};send();};
+      const cloudGet=()=>getReplica(call,status.revision,report);
+      const cloudCommit=body=>commitReplica(call,body,report);
       let pending=(await localGet('pending?deviceId='+encodeURIComponent(deviceId))).data;
       if(!pending){
-        const remote=(await cloudGet()).data;
+        const remote=await cloudGet();
         pending=(await localPost('prepare',{deviceId,...remote})).data;
       }
       if(pending?.alreadyConsistent){
@@ -94,7 +97,7 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
         await refresh();
       }else{
       let receipt;
-      try{receipt=(await cloudCommit(pending)).data;}
+      try{receipt=await cloudCommit(pending);}
       catch(error){
         if(['REPLICA_STALE','REPLICA_CONFLICT','REPLICA_DEPENDENCY','REPLICA_VERIFY','INVALID_REPLICA'].includes(error.code))await localPost('discard',{deviceId,id:pending.id});
         throw error;
@@ -106,7 +109,7 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
         : 'Se conservaron cambios locales nuevos; se enviarán en la siguiente conciliación.'};
       mark('Conciliación comercial: confirmada');
       }
-    }catch(error){status={...status,lastError:error.message,conflicts:error.status===409&&error.code!=='REPLICA_STALE'?Math.max(1,status.conflicts||0):status.conflicts};if(status.history[0]?.message!==error.message)status.history=[{at:new Date().toISOString(),message:error.message},...status.history].slice(0,20);send();}
+    }catch(error){status={...status,lastError:error.message,syncNotice:null,conflicts:['REPLICA_CONFLICT','REPLICA_DEPENDENCY','REPLICA_VERIFY','REPLICA_DEVICE_CHANGED'].includes(error.code)?Math.max(1,status.conflicts||0):status.conflicts};if(status.history[0]?.message!==error.message)status.history=[{at:new Date().toISOString(),message:error.message},...status.history].slice(0,20);send();}
     finally{running=false;status={...status,running:false};send();}
     return status;
   }

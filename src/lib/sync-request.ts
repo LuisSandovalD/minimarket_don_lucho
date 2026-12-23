@@ -7,6 +7,7 @@ const cloudDeviceRoutes: Record<string, string> = {
   "/api/v1/sync/status": "GET",
   "/api/v1/sync/replica/snapshot": "GET",
   "/api/v1/sync/replica/commit": "POST",
+  "/api/v1/sync/replica/transfer": "POST",
   "/api/v1/sync/bootstrap": "GET",
   "/api/v1/sync/pull": "GET",
   "/api/v1/sync/push": "POST",

@@ -3,7 +3,7 @@ import { requireSyncDevice, requireSyncOwner } from "@/modules/sync/device-auth"
 import { nativeCloudSyncRequest, nativeLocalSyncRequest } from "@/lib/sync-request";
 import { AppError } from "@/lib/errors";
 import { db } from "@/lib/db";
-import { ensureSnapshot, MAX_SNAPSHOT_BYTES } from "./model";
+import { ensureSnapshot, LEGACY_SNAPSHOT_BYTES } from "./model";
 
 export const revisionSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const prepareSchema = z.object({deviceId:z.uuid(),revision:revisionSchema,snapshot:z.unknown().optional(),unchanged:z.boolean().optional()}).strict().transform(input=>({...input,snapshot:input.snapshot===undefined?undefined:ensureSnapshot(input.snapshot)}));
@@ -11,7 +11,7 @@ export const cloudCommitSchema = z.object({id:z.uuid(),expectedRevision:revision
 export const completeSchema = z.object({deviceId:z.uuid(),id:z.uuid(),revision:revisionSchema}).strict();
 export const discardSchema = z.object({deviceId:z.uuid(),id:z.uuid()}).strict();
 
-export async function readReplicaBody(request: Request) {
+export async function readReplicaBody(request: Request, maxBytes = LEGACY_SNAPSHOT_BYTES + 64_000) {
   const reader = request.body?.getReader();
   if (!reader) throw new AppError("INVALID_REPLICA","Faltan datos de conciliación.");
   const decoder = new TextDecoder();
@@ -20,7 +20,7 @@ export async function readReplicaBody(request: Request) {
     const {value,done}=await reader.read();
     if(done)break;
     size+=value.byteLength;
-    if(size>MAX_SNAPSHOT_BYTES+64_000){await reader.cancel();throw new AppError("REPLICA_TOO_LARGE","La conciliación excede el límite permitido.",413);}
+    if(size>maxBytes){await reader.cancel();throw new AppError("REPLICA_TOO_LARGE","La conciliación excede el límite permitido.",413);}
     body+=decoder.decode(value,{stream:true});
   }
   body+=decoder.decode();

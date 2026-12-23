@@ -18,10 +18,11 @@ export type Table = typeof TABLES[number];
 export type Row = Record<string, unknown>;
 export type Snapshot = Record<Table, Row[]>;
 export const REPLICA_VERSION = 2;
-// A complete atomic exchange must fit within the hosting request limit. Never
-// truncate a snapshot or commit only part of a business transaction.
-export const MAX_SNAPSHOT_BYTES = 3_500_000;
-export const MAX_SNAPSHOT_ROWS = 35_000;
+// The wire protocol uses small blocks; these are aggregate resource guards,
+// not HTTP request limits. Never truncate an exchange.
+export const MAX_SNAPSHOT_BYTES = 96 * 1024 * 1024;
+export const MAX_SNAPSHOT_ROWS = 150_000;
+export const LEGACY_SNAPSHOT_BYTES = 3_500_000;
 
 const models = Prisma.dmmf.datamodel.models;
 export const metadata = Object.fromEntries(TABLES.map(name => {
@@ -82,7 +83,7 @@ export function revision(snapshot: Snapshot) {
 export function checkSize(snapshot: Snapshot) {
   if (TABLES.reduce((n,t) => n + snapshot[t].length, 0) > MAX_SNAPSHOT_ROWS ||
       Buffer.byteLength(JSON.stringify(snapshot)) > MAX_SNAPSHOT_BYTES) {
-    throw new AppError("REPLICA_TOO_LARGE", "Los datos superan el límite de una conciliación atómica. Se requiere sincronización por bloques; no se modificó ningún registro.", 413);
+    throw new AppError("REPLICA_TOO_LARGE", "La réplica supera el límite de seguridad de 96 MiB o 150 000 registros. No se modificó ningún registro.", 413);
   }
 }
 export function ensureSnapshot(input: unknown): Snapshot {
