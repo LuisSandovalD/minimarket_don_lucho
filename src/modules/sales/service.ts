@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { createHash } from "node:crypto";
+import { createHash,randomUUID } from "node:crypto";
 import { transact } from "@/lib/transaction";
 import { allocateBatches } from "@/modules/inventory/batches";
 import { audit } from "@/lib/audit";
@@ -54,6 +54,18 @@ export async function createSaleAs(raw: unknown, actor: SaleActor, syncContext?:
       const credit = await tx.customerCredit.upsert({ where: { customerId: customer.id }, create: { customerId: customer.id, balance: creditAmount }, update: { balance: { increment: creditAmount } } }); await tx.creditMovement.create({ data: { creditId: credit.id, type: "CHARGE", amount: creditAmount, balanceAfter: credit.balance, referenceType: "SALE", referenceId: sale.id, userId } }); }
     await audit({ userId, action: "CREATE", module: "sales", resource: "Sale", resourceId: sale.id, after: { code, total: total.toString(), paid: paid.toString(), credit: creditAmount.toString() } }, tx);
     if (syncContext) await tx.syncOperation.create({ data: { operationId: syncContext.operationId, deviceId: syncContext.deviceId, userId, requestHash: syncContext.requestHash, result: { id: sale.id, code } } });
+    if (process.env.MDL_DESKTOP_MODE === "1") {
+      const desktopDevice=process.env.MDL_SYNC_DEVICE_ID?await tx.syncDevice.findUnique({where:{id:process.env.MDL_SYNC_DEVICE_ID}}):await tx.syncDevice.findFirst({where:{status:"AUTHORIZED",platform:"WINDOWS"}});
+      if(desktopDevice){
+      const deviceId = desktopDevice.id;
+      await tx.syncDevice.upsert({
+        where:{id:deviceId},
+        create:{id:deviceId,installationId:process.env.MDL_SYNC_INSTALLATION_ID||randomUUID(),name:"Minimarket Don Lucho",platform:"WINDOWS",deviceType:"DESKTOP",appVersion:process.env.npm_package_version||"1.0.0",protocolVersion:1,status:"AUTHORIZED",authorizedAt:new Date(),lastSeenAt:new Date()},
+        update:{lastSeenAt:new Date()},
+      });
+      await tx.syncOutboxEvent.create({data:{operationId:input.idempotencyKey,deviceId,entityType:"Sale",entityId:sale.id,action:"CREATE",payload:{kind:"SALE_CREATE",operationId:input.idempotencyKey,entityId:sale.id,createdAt:sale.createdAt.toISOString(),payload:input},status:"PENDING"}});
+      }
+    }
     return sale;
   }, syncContext ? { ...syncContext, userId } : undefined);
 }

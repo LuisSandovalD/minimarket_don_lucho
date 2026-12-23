@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,dialog,session,safeStorage,Menu,protocol}=require('electron');
+const {app,BrowserWindow,dialog,session,safeStorage,Menu,protocol,ipcMain}=require('electron');
 const fs=require('node:fs/promises');
 const fss=require('node:fs');
 const path=require('node:path');
@@ -11,6 +11,7 @@ const crypto=require('node:crypto');
 const {secret,digest,localUrl,rendererUrl,headersFor}=require('./security.cjs');
 const {createConfigStore,newPendingConfig,finishSetup,ownerOf}=require('./local-config.cjs');
 const {createUpdater}=require('./updater.cjs');
+const {createSync}=require('./sync.cjs');
 const {createWindowsCrypto}=require('./windows-crypto.cjs');
 const {runLocal,sanitize}=require('./process-runner.cjs');
 if(process.platform!=='win32'){app.whenReady().then(()=>{dialog.showErrorBox('Minimarket Don Lucho','Esta compilación requiere Windows.');app.quit();});}
@@ -60,7 +61,7 @@ else{
   const node=path.join(rt,'node.exe');
   const data=path.join(base,'database');
   const config=path.join(base,'local-config.bin');
-  let win,setupWindow,server,pgRunning=false,closing=false,started=false,booting,exitCode=0,updater=null,pendingUpdateInstall=false;
+  let win,setupWindow,server,pgRunning=false,closing=false,started=false,booting,exitCode=0,updater=null,syncEngine=null,pendingUpdateInstall=false;
   const smokeIdentity=smoke?{name:'Administrador de prueba',email:'admin.prueba@minimarket.local',password:'Aa1!'+digest(smokeDir).slice(0,24)}:null;
   const mark=phase=>{try{fss.appendFileSync(path.join(base,'startup.log'),new Date().toISOString()+' '+phase+'\n');}catch{}};
   function verifyRuntimeIntegrity(){
@@ -148,7 +149,7 @@ else{
     if(!/^[a-f0-9]{64}$/.test(c.adminDb)||!/^[a-f0-9]{64}$/.test(c.appDb))throw Error('Configuración local inválida.');
     mark('PostgreSQL: inicio');
     const dbPort=await port();await startPg(c,dbPort);mark('PostgreSQL: listo');const appPort=await port(),origin=`http://127.0.0.1:${appPort}`,token=secret();
-    const env={...process.env,NODE_ENV:'production',NEXT_PUBLIC_MDL_DESKTOP:'1',NEXT_TELEMETRY_DISABLED:'1',TZ:'America/Lima',DATABASE_URL:`postgresql://mdl_app:${c.appDb}@127.0.0.1:${dbPort}/minimarket?schema=public`,APP_URL:origin,AUTH_SECRET:c.auth,MDL_DESKTOP_MODE:'1',MDL_INTEGRITY_STATUS:integrityStatus,MDL_BACKUP_KEY:c.backupKey,MDL_DESKTOP_TOKEN:token,MDL_OWNER_EMAIL:ownerEmail,MDL_RECOVERY_HASH:c.recoveryHash,MDL_PG_DUMP:bin('pg_dump'),BREVO_API_KEY:'',BREVO_SENDER_EMAIL:'',CLOUDINARY_CLOUD_NAME:'',CLOUDINARY_API_KEY:'',CLOUDINARY_API_SECRET:'',ENDPOINT_PE_API_KEY:'',PRIVATE_NETWORK_MODE:'off',PRIVATE_DEVICE_MODE:'off',VERCEL:'0',MAX_UPLOAD_MB:'5'};
+    const env={...process.env,NODE_ENV:'production',NEXT_PUBLIC_MDL_DESKTOP:'1',NEXT_TELEMETRY_DISABLED:'1',TZ:'America/Lima',DATABASE_URL:`postgresql://mdl_app:${c.appDb}@127.0.0.1:${dbPort}/minimarket?schema=public`,APP_URL:origin,AUTH_SECRET:c.auth,MDL_DESKTOP_MODE:'1',MDL_INTEGRITY_STATUS:integrityStatus,MDL_BACKUP_KEY:c.backupKey,MDL_DESKTOP_TOKEN:token,MDL_SYNC_DEVICE_ID:c.sync?.deviceId||'',MDL_SYNC_INSTALLATION_ID:c.sync?.installationId||'',MDL_OWNER_EMAIL:ownerEmail,MDL_RECOVERY_HASH:c.recoveryHash,MDL_PG_DUMP:bin('pg_dump'),BREVO_API_KEY:'',BREVO_SENDER_EMAIL:'',CLOUDINARY_CLOUD_NAME:'',CLOUDINARY_API_KEY:'',CLOUDINARY_API_SECRET:'',ENDPOINT_PE_API_KEY:'',PRIVATE_NETWORK_MODE:'off',PRIVATE_DEVICE_MODE:'off',VERCEL:'0',MAX_UPLOAD_MB:'5'};
     for(const name of ['NODE_OPTIONS','ELECTRON_RUN_AS_NODE','HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy','NODE_USE_ENV_PROXY','PGOPTIONS','PGSERVICE','PGSERVICEFILE','PGSSLMODE','PGPASSFILE'])delete env[name];
     const engineDir=path.join(base,'prisma-engines');
     await fs.mkdir(engineDir,{recursive:true});
@@ -215,8 +216,11 @@ else{
     win=new BrowserWindow({title:testProfile?'Minimarket Don Lucho · PRUEBAS':'Minimarket Don Lucho',icon:path.join(__dirname,'icon.ico'),width:1440,height:900,minWidth:1000,minHeight:650,show:false,autoHideMenuBar:true,backgroundColor:'#111827',webPreferences:preferences});
     guard(win.webContents);win.once('ready-to-show',()=>{if(!smoke){win.maximize();win.show();}});
     await win.loadURL(origin+'/login');started=true;
+    ipcMain.handle('mdl:app:version',e=>e.sender===win.webContents&&e.senderFrame?.url?.startsWith(origin+'/')?app.getVersion():null);
     updater=createUpdater({getWindow:()=>win,onInstall:()=>{pendingUpdateInstall=true;app.quit();},allowedOrigin:origin,mark});
     updater.start();
+    syncEngine=createSync({app,getWindow:()=>win,origin,token,c,save,mark});
+    syncEngine.start();
     mark('Ventana de acceso: lista');
     if(setupWindow&&!setupWindow.isDestroyed())setupWindow.close();
     if(smoke){

@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Settings2, ShieldCheck } from "lucide-react";
 import { SyncCenter } from "@/components/sync-center";
+import { DesktopUpdateSettings } from "@/components/desktop-update-settings";
 
 export default async function Page() {
     const actor = await requirePermission("settings.view");
@@ -36,6 +37,7 @@ export default async function Page() {
 
             {desktop && editable && actor.roles.includes("ADMINISTRADOR") && <Card className="panel-surface w-full rounded-2xl border shadow-sm"><CardHeader><CardTitle>Copias de seguridad locales cifradas</CardTitle><CardDescription>Descarga una copia AES-256-GCM de la base de datos. La clave permanece protegida en el perfil cifrado del equipo.</CardDescription></CardHeader><CardContent><a href="/api/local-backup" download className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Descargar copia cifrada</a></CardContent></Card>}
             <SyncCenter />
+            <DesktopUpdateSettings />
             <Alert className="border-0 bg-muted/40 shadow-sm">
                 <ShieldCheck className="size-4" />
                 <AlertTitle>Configuración protegida</AlertTitle>
