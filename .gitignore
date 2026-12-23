@@ -1,22 +1,81 @@
-node_modules
-.next
-.env
-.env.local
-coverage
-*.log
-*.tsbuildinfo
-.DS_Store
+# Dependencias
+node_modules/
+desktop/node_modules/
 
+# Next.js
+.next/
+out/
+*.tsbuildinfo
+
+# Variables de entorno
+.env
 .env.*
 !.env.example
 
+# Pruebas
+coverage/
+
+# Registros y archivos temporales
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Electron
 .next-desktop/
 .desktop-stage/
 .desktop-cache/
 dist/
-desktop/node_modules/
+
+# Capacitor
+.capacitor-web/
+.gradle-mobile/
+
+# Android
+android/.gradle/
+android/.idea/
+android/.kotlin/
+android/local.properties
+android/build/
+android/app/build/
+android/app/.cxx/
+android/app/release/
+android/capacitor-cordova-android-plugins/
+
+# Recursos web generados por Capacitor
+android/app/src/main/assets/public/
+ios/App/App/public/
+
+# iOS
+ios/build/
+ios/App/build/
+ios/App/Pods/
+**/DerivedData/
+**/xcuserdata/
+*.xcuserstate
+
+# Instaladores generados
+*.apk
+*.aab
+*.ipa
+
+# Credenciales y claves privadas
 *.priv
 *.private-key.pem
+*.keystore
+*.jks
+*.p12
+*.p8
+*.mobileprovision
+
+# Credenciales de firma Android
+android/keystore.properties
+android/key.properties
+
+# Seguridad de Electron
 desktop/*private*
 desktop/*secret*
 desktop/integrity-signing-key*
+
+# Vercel
+.vercel/
