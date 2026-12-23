@@ -7,6 +7,7 @@ function createSync({app,getWindow,origin,token,c,save,mark=()=>{}}){
   let running=false;
   let status={linked:Boolean(c.sync?.deviceId&&c.sync?.credential),running:false,cloudConnected:false,localConnected:false,device:c.sync?.deviceId||null,pendingUpload:0,pendingApply:0,conflicts:0,lastSync:c.sync?.lastSync||null,lastError:null,history:[]};
   const centralUrl=()=>String(process.env.MDL_SYNC_API_URL||c.sync?.apiUrl||'').replace(/\/+$/,'');
+  const deviceAuthorization=()=>`Device ${c.sync.credential}`;
   const allowed=e=>{
     const win=getWindow();
     return !!win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame?.url?.startsWith(origin+'/');
@@ -18,12 +19,12 @@ function createSync({app,getWindow,origin,token,c,save,mark=()=>{}}){
     return data.data||data;
   }
   async function refresh(){
-    try{const local=await localStatus();status={...status,...local,localConnected:true};}
+    try{const local=await localStatus();status={...status,...local,localConnected:true,lastError:null};}
     catch(error){status={...status,localConnected:false,lastError:error.message};}
     const url=centralUrl();
     if(!url||!c.sync?.credential){status.cloudConnected=false;send();return status;}
     try{
-      const data=await json(`${url}/api/v1/sync/status`,{headers:{authorization:`Bearer ${c.sync.credential}`}});
+      const data=await json(`${url}/api/v1/sync/status`,{headers:{authorization:deviceAuthorization()}});
       status={...status,cloudConnected:true,linked:true,device:c.sync.deviceId,serverCursor:data.data?.serverCursor||'0',conflicts:Number(data.data?.conflicts||0)};
     }catch(error){status={...status,cloudConnected:false,lastError:error.message};}
     send();
@@ -56,14 +57,14 @@ function createSync({app,getWindow,origin,token,c,save,mark=()=>{}}){
         return payload.kind?payload:{kind:'SALE_CREATE',operationId:event.operationId,entityId:event.entityId||event.operationId,createdAt:new Date().toISOString(),payload};
       }).filter(operation=>operation.kind==='SALE_CREATE');
       if(operations.length){
-        const pushed=await json(`${url}/api/v1/sync/push`,{method:'POST',headers:{authorization:`Bearer ${c.sync.credential}`,'content-type':'application/json'},body:JSON.stringify({protocolVersion:1,operations})});
+        const pushed=await json(`${url}/api/v1/sync/push`,{method:'POST',headers:{authorization:deviceAuthorization(),'content-type':'application/json'},body:JSON.stringify({protocolVersion:1,operations})});
         const acknowledged=(pushed.data?.results||[]).filter(result=>result.status==='ACKNOWLEDGED').map(result=>result.operationId);
         if(acknowledged.length)await json(origin+'/api/desktop-sync/outbox/ack',{method:'POST',headers:{'X-MDL-Desktop':token,'content-type':'application/json'},body:JSON.stringify({operationIds:acknowledged})});
       }
       const cursor=status.serverCursor||'0';
-      const pulled=await json(`${url}/api/v1/sync/pull?cursor=${encodeURIComponent(cursor)}&limit=200`,{headers:{authorization:`Bearer ${c.sync.credential}`}});
+      const pulled=await json(`${url}/api/v1/sync/pull?cursor=${encodeURIComponent(cursor)}&limit=200`,{headers:{authorization:deviceAuthorization()}});
       if(pulled.data?.changes?.length)await json(origin+'/api/desktop-sync/pull',{method:'POST',headers:{'X-MDL-Desktop':token,'content-type':'application/json'},body:JSON.stringify({changes:pulled.data.changes})});
-      if(pulled.data?.nextCursor)await json(`${url}/api/v1/sync/ack`,{method:'POST',headers:{authorization:`Bearer ${c.sync.credential}`,'content-type':'application/json'},body:JSON.stringify({cursor:pulled.data.nextCursor})});
+      if(pulled.data?.nextCursor)await json(`${url}/api/v1/sync/ack`,{method:'POST',headers:{authorization:deviceAuthorization(),'content-type':'application/json'},body:JSON.stringify({cursor:pulled.data.nextCursor})});
       status={...status,lastSync:new Date().toISOString()};
       c.sync={...c.sync,lastSync:status.lastSync};await save(c);
       mark('Sincronización: comprobada');
