@@ -2,10 +2,8 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { apiError } from "@/lib/http";
 import { z } from "zod";
-import { desktopMode } from "@/lib/private-access";
 export const runtime = "nodejs";
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!desktopMode()) return new Response(null, { status: 404 });
   try {
     await requireUser();
     const id = z.uuid().parse((await params).id);

@@ -5,6 +5,8 @@ import { bearerToken } from "@/modules/sync/crypto";
 // extend this exception to session-based management or general business APIs.
 const cloudDeviceRoutes: Record<string, string> = {
   "/api/v1/sync/status": "GET",
+  "/api/v1/sync/replica/snapshot": "GET",
+  "/api/v1/sync/replica/commit": "POST",
   "/api/v1/sync/bootstrap": "GET",
   "/api/v1/sync/pull": "GET",
   "/api/v1/sync/push": "POST",
@@ -13,6 +15,10 @@ const cloudDeviceRoutes: Record<string, string> = {
 };
 const localDeviceRoutes: Record<string, string> = {
   "/api/desktop-sync/status": "GET",
+  "/api/desktop-sync/replica/pending": "GET",
+  "/api/desktop-sync/replica/prepare": "POST",
+  "/api/desktop-sync/replica/complete": "POST",
+  "/api/desktop-sync/replica/discard": "POST",
   "/api/desktop-sync/outbox": "GET",
   "/api/desktop-sync/outbox/ack": "POST",
   "/api/desktop-sync/link": "POST",

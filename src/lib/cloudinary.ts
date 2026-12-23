@@ -27,11 +27,12 @@ export async function uploadImage(file: File, folder: "products" | "categories" 
   return { imageUrl: result.secure_url, imagePublicId: result.public_id };
 }
 export async function deleteImage(publicId: string) {
-  if (desktopMode()) {
+  if (publicId.startsWith("local:")) {
     const id = /^local:([a-f0-9-]{36})$/i.exec(publicId)?.[1];
     if (id) await db.localAsset.deleteMany({ where: { id } });
     return;
   }
+  if (desktopMode()) return;
   const config = env(); if (!config.CLOUDINARY_CLOUD_NAME || !config.CLOUDINARY_API_KEY || !config.CLOUDINARY_API_SECRET) throw new AppError("CLOUDINARY_NOT_CONFIGURED", "Cloudinary no está configurado.", 503);
   const timestamp = Math.floor(Date.now() / 1000); const signature = createHash("sha1").update(`public_id=${publicId}&timestamp=${timestamp}${config.CLOUDINARY_API_SECRET}`).digest("hex");
   const response = await fetch(`https://api.cloudinary.com/v1_1/${config.CLOUDINARY_CLOUD_NAME}/image/destroy`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ public_id: publicId, timestamp: String(timestamp), api_key: config.CLOUDINARY_API_KEY, signature }) });

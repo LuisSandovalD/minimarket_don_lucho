@@ -1109,3 +1109,25 @@ model SyncIdentityMap {
   @@unique([deviceId, entityType, legacyId])
   @@index([entityType, globalId])
 }
+
+// Durable reconciliation checkpoint and receipt. No passwords or session tokens.
+model BusinessReplicaState {
+  id           String   @id
+  deviceId     String
+  base         Json?
+  pending      Json?
+  lastSyncAt   DateTime?
+  lastError    String?
+  conflictCount Int     @default(0)
+  updatedAt    DateTime @updatedAt
+}
+
+model BusinessReplicaReceipt {
+  id           String   @id
+  deviceId     String
+  requestHash  String
+  revision     String
+  createdAt    DateTime @default(now())
+
+  @@index([deviceId, createdAt])
+}

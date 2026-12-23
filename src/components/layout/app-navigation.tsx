@@ -16,6 +16,7 @@ import { ThemeToggle } from "@/components/providers/theme-toggle";
 import { LoadingContext } from "@/components/panel/loading/context";
 import { DesktopUpdateButton } from "@/components/desktop-update-button";
 import { DesktopSyncButton } from "@/components/desktop-sync-button";
+import { ReplicaRefresh } from "./replica-refresh";
 
 type NavItem = { label: string; href: string; icon: LucideIcon; permissions: string[]; paths: string[] };
 type NavigationUser = { name: string; imageUrl?: string | null; roles: string[]; permissions: string[] };
@@ -94,6 +95,7 @@ export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) 
 
     return (
         <SidebarProvider>
+            <ReplicaRefresh />
             <Sidebar collapsible="icon" variant="inset">
                 <SidebarHeader className="p-2">
                     <SidebarMenu>

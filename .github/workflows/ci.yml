@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feature/multiplatform-sync]
 
 permissions:
   contents: read
@@ -11,6 +11,20 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: minimarket_replica_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d minimarket_replica_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
 
     steps:
       - uses: actions/checkout@v4
@@ -26,11 +40,24 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/minimarket
 
+      - run: npm run db:generate
+
       - run: npm run lint
 
       - run: npm run typecheck
 
+      - run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/minimarket_replica_test?schema=replica_local
+
+      - run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/minimarket_replica_test?schema=replica_web
+
       - run: npm test
+        env:
+          REPLICA_TEST_LOCAL_URL: postgresql://postgres:postgres@127.0.0.1:5432/minimarket_replica_test?schema=replica_local
+          REPLICA_TEST_WEB_URL: postgresql://postgres:postgres@127.0.0.1:5432/minimarket_replica_test?schema=replica_web
 
       - run: npm run build
         env:

@@ -153,7 +153,7 @@ function DesktopSyncCenter({ canManageDevices, canSync }: { canManageDevices: bo
       const next = await api.syncNow();
       setStatus(next);
       if (!next.cloudConnected || next.lastError) toast.error(next.lastError || "No se pudo contactar con la nube.");
-      else toast.success("Comunicación con la nube comprobada.");
+      else toast.success(next.syncNotice || "Conciliación comprobada.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo sincronizar."); }
     finally { setChecking(false); }
   }
@@ -187,7 +187,7 @@ function DesktopSyncCenter({ canManageDevices, canSync }: { canManageDevices: bo
           <div className="rounded-lg border p-3"><div className="flex items-center gap-2 text-sm font-medium">{status.cloudConnected ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}{status.cloudConnected ? "Nube conectada" : status.needsRelink ? "Vinculación requerida" : status.linked ? "Nube no disponible" : "Pendiente de vinculación"}</div><p className="mt-1 text-xs text-muted-foreground">Última sincronización: {status.lastSync ? new Date(status.lastSync).toLocaleString("es-PE") : "Nunca"}</p></div>
           <div className="rounded-lg border p-3"><p className="text-sm font-medium">PostgreSQL local</p><Badge variant="secondary" className="mt-2">{status.postgres || (status.localConnected ? "Conectado" : "Sin conexión")}</Badge></div>
           <div className="rounded-lg border p-3"><p className="text-sm font-medium">Dispositivo vinculado</p><p className="mt-1 break-all text-xs text-muted-foreground">{status.device || "No vinculado"}</p></div>
-          <div className="rounded-lg border p-3"><p className="text-sm font-medium">Operaciones pendientes</p><p className="mt-1 text-sm">Subir: {status.pendingUpload} · Cambios registrados: {status.pendingApply} · Conflictos: {status.conflicts}</p></div>
+          <div className="rounded-lg border p-3"><p className="text-sm font-medium">Operaciones pendientes</p><p className="mt-1 text-sm">Por conciliar: {status.pendingUpload} · Conflictos: {status.conflicts}</p></div>
           {status.ownerEmail && <p className="text-sm md:col-span-2">Administrador inicial: <strong>{status.ownerEmail}</strong></p>}
           {(!status.linked || status.needsRelink) && canManageDevices && <div className="grid gap-2 md:col-span-2">
             <label htmlFor="desktop-pairing-code" className="text-sm font-medium">Código de vinculación de 8 dígitos</label>

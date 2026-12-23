@@ -18,7 +18,7 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
     return !!win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame?.url?.startsWith(origin+'/');
   };
   const send=()=>{const win=getWindow();if(win&&!win.isDestroyed())win.webContents.send('mdl:sync:status',status);};
-  async function json(url,options={}){const response=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(15000),headers:{accept:'application/json',...(options.headers||{})}});const body=await response.json().catch(()=>null);if(!response.ok)throw Object.assign(Error(body?.error?.message||body?.message||`Error HTTP ${response.status}`),{code:body?.code,status:response.status});return body;}
+  async function json(url,options={}){const response=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(60000),headers:{accept:'application/json',...(options.headers||{})}});const body=await response.json().catch(()=>null);if(!response.ok)throw Object.assign(Error(body?.error?.message||body?.message||`Error HTTP ${response.status}`),{code:body?.code,status:response.status});return body;}
   async function localStatus(){
     const data=await json(origin+'/api/desktop-sync/status',{headers:{'X-MDL-Desktop':token}});
     return data.data||data;
@@ -36,7 +36,7 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
     localRegistered=true;
   }
   async function refresh(){
-    try{const local=await localStatus();status={...status,...local,localConnected:Boolean(local.localConnected),lastError:null};}
+    try{const local=await localStatus();status={...status,...local,localConnected:Boolean(local.localConnected)};}
     catch(error){status={...status,localConnected:false,lastError:error.message};}
     if(!c.sync?.credential){status.cloudConnected=false;send();return status;}
     try{
@@ -45,7 +45,7 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
       const data=await json(`${url}/api/v1/sync/status`,{headers:{authorization:deviceAuthorization()}});
       if(!data.data?.ownerEmail)throw Error('Actualiza primero la versión web: el servidor no confirma el correo del administrador.');
       if(data.data.ownerEmail.toLowerCase()!==ownerEmail.toLowerCase())throw Object.assign(Error('La cuenta web vinculada no coincide con el administrador inicial del equipo. Verifica la cuenta y genera un nuevo código.'),{code:'OWNER_MISMATCH'});
-      status={...status,cloudConnected:true,linked:true,needsRelink:false,device:c.sync.deviceId,serverCursor:data.data?.serverCursor||'0',conflicts:Number(data.data?.conflicts||0)};
+      status={...status,cloudConnected:true,linked:true,needsRelink:false,device:c.sync.deviceId,serverCursor:data.data?.serverCursor||'0',conflicts:Math.max(status.conflicts||0,Number(data.data?.conflicts||0))};
       // A previous local registration may have failed after the cloud issued the token.
       if(status.localConnected){
         try{await registerLocal();}catch(error){status={...status,lastError:'Vinculación local: '+error.message};}
@@ -71,31 +71,42 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
       localRegistered=false;
       status={...status,linked:true,needsRelink:false,device:next.deviceId,lastError:null};
       return await refresh();
-    }finally{linking=false;}
+    }finally{linking=false; if(c.sync?.credential&&status.cloudConnected)setTimeout(()=>void syncNow(),250);}
   }
   async function syncNow(){
     if(running||linking)return status;
-    running=true;status={...status,running:true,lastError:null};send();
+    running=true;status={...status,running:true,lastError:null,syncNotice:null};send();
     try{
       await refresh();
-      if(!status.linked||!status.cloudConnected||!status.localConnected||status.lastError)throw Error(status.lastError||'El equipo todavía no está vinculado o no tiene conexión con ambas bases.');
-      const url=centralUrl();
-      const outbox=await json(origin+'/api/desktop-sync/outbox',{headers:{'X-MDL-Desktop':token}});
-      const operations=(outbox.data||[]).map(event=>{
-        const payload=event.payload||{};
-        return payload.kind?payload:{kind:'SALE_CREATE',operationId:event.operationId,entityId:event.entityId||event.operationId,createdAt:new Date().toISOString(),payload};
-      }).filter(operation=>operation.kind==='SALE_CREATE');
-      if(operations.length){
-        const pushed=await json(`${url}/api/v1/sync/push`,{method:'POST',headers:{authorization:deviceAuthorization(),'content-type':'application/json'},body:JSON.stringify({protocolVersion:1,operations})});
-        const acknowledged=(pushed.data?.results||[]).filter(result=>result.status==='ACKNOWLEDGED').map(result=>result.operationId);
-        if(acknowledged.length)await json(origin+'/api/desktop-sync/outbox/ack',{method:'POST',headers:{'X-MDL-Desktop':token,'content-type':'application/json'},body:JSON.stringify({operationIds:acknowledged})});
+      if(!status.linked||!status.cloudConnected||!status.localConnected||!localRegistered)throw Error(status.lastError||'El equipo todavía no está vinculado o no tiene conexión con ambas bases.');
+      const url=centralUrl(),deviceId=c.sync.deviceId;
+      const localGet=path=>json(origin+'/api/desktop-sync/replica/'+path,{headers:{'X-MDL-Desktop':token}});
+      const localPost=(path,body)=>json(origin+'/api/desktop-sync/replica/'+path,{method:'POST',headers:{'X-MDL-Desktop':token,'content-type':'application/json'},body:JSON.stringify(body)});
+      const cloudGet=()=>json(url+'/api/v1/sync/replica/snapshot'+(status.revision?'?revision='+encodeURIComponent(status.revision):''),{headers:{authorization:deviceAuthorization()}});
+      const cloudCommit=body=>json(url+'/api/v1/sync/replica/commit',{method:'POST',headers:{authorization:deviceAuthorization(),'content-type':'application/json'},body:JSON.stringify(body)});
+      let pending=(await localGet('pending?deviceId='+encodeURIComponent(deviceId))).data;
+      if(!pending){
+        const remote=(await cloudGet()).data;
+        pending=(await localPost('prepare',{deviceId,...remote})).data;
       }
-      // The old pull endpoint only recorded a log, without applying business rows.
-      // Never acknowledge a cloud cursor as applied until a real applier exists.
+      if(pending?.alreadyConsistent){
+        status={...status,lastError:null,syncNotice:'Los datos comerciales coinciden en el escritorio y en la nube.'};
+        await refresh();
+      }else{
+      let receipt;
+      try{receipt=(await cloudCommit(pending)).data;}
+      catch(error){
+        if(['REPLICA_STALE','REPLICA_CONFLICT','REPLICA_DEPENDENCY','REPLICA_VERIFY','INVALID_REPLICA'].includes(error.code))await localPost('discard',{deviceId,id:pending.id});
+        throw error;
+      }
+      const completed=(await localPost('complete',{deviceId,id:receipt.id,revision:receipt.revision})).data;
       await refresh();
-      status={...status,syncNotice:'Conexión comprobada. El envío admite ventas; la aplicación de cambios de la nube en PostgreSQL local aún requiere implementación.'};
-      mark('Sincronización: comunicación comprobada');
-    }catch(error){status={...status,lastError:error.message};status.history=[{at:new Date().toISOString(),message:error.message},...status.history].slice(0,20);send();}
+      status={...status,lastError:null,...(completed.changed?{dataChangedAt:Date.now()}:{}),syncNotice:completed.synced
+        ? 'Datos comerciales conciliados correctamente.'
+        : 'Se conservaron cambios locales nuevos; se enviarán en la siguiente conciliación.'};
+      mark('Conciliación comercial: confirmada');
+      }
+    }catch(error){status={...status,lastError:error.message,conflicts:error.status===409&&error.code!=='REPLICA_STALE'?Math.max(1,status.conflicts||0):status.conflicts};if(status.history[0]?.message!==error.message)status.history=[{at:new Date().toISOString(),message:error.message},...status.history].slice(0,20);send();}
     finally{running=false;status={...status,running:false};send();}
     return status;
   }
@@ -103,6 +114,6 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
   ipcMain.handle(channels.link,async(e,code)=>{await authorizeRenderer(e,'link');return link(code);});
   ipcMain.handle(channels.sync,async e=>{await authorizeRenderer(e,'sync');return syncNow();});
   ipcMain.on('mdl:sync:offline',e=>{if(allowed(e)&&!running&&!linking)void refresh();});
-  return {refresh,syncNow,link,getState:()=>status,start:()=>{void refresh();const timer=setInterval(()=>{if(!running&&!linking)void refresh();},60*1000);timer.unref?.();return timer;}};
+  return {refresh,syncNow,link,getState:()=>status,start:()=>{void refresh().then(()=>{if(status.linked&&status.cloudConnected)void syncNow();});const timer=setInterval(()=>{if(!running&&!linking){if(c.sync?.credential)void syncNow();else void refresh();}},60*1000);timer.unref?.();return timer;}};
 }
 module.exports={createSync};
