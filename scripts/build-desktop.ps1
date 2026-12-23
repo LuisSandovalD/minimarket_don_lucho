@@ -87,6 +87,7 @@ Copy-Item $node '.desktop-stage/node.exe'
 foreach ($name in @('.next-desktop','node_modules','prisma','package.json','package-lock.json','next.config.ts','tsconfig.json')) {
   Copy-Item $name '.desktop-stage/app/' -Recurse -Force
 }
+if (Test-Path '.env') { Copy-Item '.env' '.desktop-stage/app/.env' -Force }
 if (Test-Path 'public') { Copy-Item 'public' '.desktop-stage/app/' -Recurse -Force }
 if (Test-Path '.desktop-stage/app/.next-desktop/cache') { Remove-Item '.desktop-stage/app/.next-desktop/cache' -Recurse -Force }
 New-Item '.desktop-stage/app/public/vendor' -ItemType Directory -Force | Out-Null

@@ -1029,7 +1029,7 @@ model SyncOutboxEvent {
   id             String           @id @default(uuid())
   operationId    String           @unique
   deviceId       String
-  userId         String
+  userId         String?
   entityType     String
   entityId       String
   action         String
@@ -1045,6 +1045,26 @@ model SyncOutboxEvent {
   device         SyncDevice       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([deviceId, status, nextAttemptAt])
+}
+
+/// Estado local cifrado del replicador. La base central conserva esta tabla
+/// vacía; sólo una instalación de escritorio vinculada crea el registro.
+model DesktopSyncState {
+  id                       String   @id @default("singleton")
+  apiUrl                   String
+  deviceId                 String
+  userId                   String
+  encryptedCredential      Bytes
+  credentialExpiresAt      DateTime
+  offlineAuthorizedUntil   DateTime
+  pullCursor               BigInt   @default(0)
+  bootstrapCompletedAt     DateTime?
+  lastAttemptAt            DateTime?
+  lastSuccessfulSyncAt     DateTime?
+  lastError                String?
+  consecutiveFailures      Int      @default(0)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
 }
 
 model SyncConflict {

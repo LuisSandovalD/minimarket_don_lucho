@@ -1,6 +1,6 @@
 {
   "name": "minimarket-don-lucho-desktop",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "description": "Aplicación local del mismo sistema Minimarket Don Lucho",
   "author": "Minimarket Don Lucho",
@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test security.node.cjs local-config.node.cjs windows-crypto.node.cjs",
     "dist": "electron-builder --win nsis --x64 --publish never",
+    "dist:release": "electron-builder --win nsis --x64 --publish always",
     "start": "electron ."
   },
   "devDependencies": {
@@ -27,15 +28,12 @@
       "security.cjs",
       "package.json",
       "local-config.cjs",
-      "setup-window.cjs",
-      "setup-preload.cjs",
-      "setup.html",
-      "setup.css",
-      "setup-renderer.js",
       "windows-crypto.cjs",
       "process-runner.cjs",
       "icon.ico",
-      "logo.png"
+      "logo.png",
+      "updater.cjs",
+      "app-preload.cjs"
     ],
     "extraResources": [
       {
@@ -59,6 +57,15 @@
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false
     },
+    "publish": {
+      "provider": "github",
+      "owner": "LuisSandovalD",
+      "repo": "minimarket_don_lucho",
+      "releaseType": "release"
+    },
     "npmRebuild": false
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

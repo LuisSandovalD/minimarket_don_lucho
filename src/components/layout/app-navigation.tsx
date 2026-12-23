@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/providers/theme-toggle";
 import { LoadingContext } from "@/components/panel/loading/context";
+import { DesktopUpdateButton } from "@/components/desktop-update-button";
 
 type NavItem = { label: string; href: string; icon: LucideIcon; permissions: string[]; paths: string[] };
 type NavigationUser = { name: string; imageUrl?: string | null; roles: string[]; permissions: string[] };
@@ -143,6 +144,7 @@ export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) 
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
+                        <DesktopUpdateButton />
                         <Badge variant="secondary" className="hidden rounded-full px-3 py-1 font-normal lg:flex">
                             <span className={`mr-2 size-2 rounded-full ${cashOpen ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
                             {cashOpen ? "Caja abierta" : "Caja cerrada"}

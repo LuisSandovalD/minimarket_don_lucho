@@ -1,32 +1,85 @@
-name: Windows Desktop
+name: Compilar y publicar escritorio
+
 on:
   push:
-    branches: [feature/desktop]
-  pull_request:
-    branches: [main]
+    tags:
+      - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión SemVer (ej. 1.0.6)'
+        required: true
+        type: string
+
 permissions:
-  contents: read
+  contents: write
+
 concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build-windows:
+  release:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - name: Determinar versión
+        shell: pwsh
+        run: |
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart('v') } else { "${{ inputs.version }}" }
+          if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') { throw "Versión SemVer inválida: $version" }
+          "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
+          git tag --list "v$version" | Out-Null
+
+      - name: Evitar publicación duplicada
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "v$env:RELEASE_VERSION" *> $null
+          if ($LASTEXITCODE -eq 0) { throw "La versión v$env:RELEASE_VERSION ya existe." }
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-      - name: Compilar y comprobar inicio local
+
+      - name: Aplicar versión
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          npm pkg set "version=$env:RELEASE_VERSION"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Compilar, probar y empaquetar
         shell: pwsh
         run: ./scripts/build-desktop.ps1 -SmokeTest
-      - name: Guardar instalador Windows
+
+      - name: Publicar instalador y metadatos
+        working-directory: desktop
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run dist:release
+
+      - name: Comprobar artefactos de actualización
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist -Filter "Minimarket-Don-Lucho-Setup-$env:RELEASE_VERSION.exe" | Select-Object -First 1
+          if (!$exe) { throw "No se generó el instalador." }
+          if (!(Test-Path "dist/latest.yml")) { throw "No se generó latest.yml." }
+          if (!(Test-Path "dist/$($exe.BaseName).exe.blockmap") -and !(Get-ChildItem dist -Filter "*.blockmap")) { throw "No se generó el blockmap." }
+
+      - name: Guardar artefactos
         uses: actions/upload-artifact@v4
         with:
-          name: minimarket-don-lucho-windows-x64
-          path: dist/Minimarket-Don-Lucho-Setup-*.exe
+          name: minimarket-don-lucho-${{ env.RELEASE_VERSION }}
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
           if-no-files-found: error
           retention-days: 30

@@ -1,44 +1,38 @@
+
 <!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Configuración inicial · Minimarket Don Lucho</title>
+  <title>Minimarket Don Lucho</title>
   <link rel="stylesheet" href="/setup.css">
-  <script defer src="/setup-renderer.js"></script>
 </head>
 <body>
-  <main>
-    <header><span class="brand"><img src="/logo.png" alt="">Minimarket Don Lucho</span><span class="local">Modo local</span></header>
-    <section class="panel" id="setup">
-      <h1>Crea tu cuenta de administrador</h1>
-      <p class="intro">Configura tus credenciales una sola vez. Esta cuenta se guarda únicamente en esta computadora.</p>
-      <form id="form">
-        <label for="name">Nombres y apellidos</label>
-        <input id="name" name="name" type="text" required minlength="2" maxlength="120" autocomplete="name" placeholder="Tu nombre completo">
-        <label for="email">Correo electrónico</label>
-        <input id="email" name="email" type="email" required maxlength="254" autocomplete="username" placeholder="nombre@ejemplo.com">
-        <div class="columns">
-          <div><label for="password">Contraseña</label><input id="password" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></div>
-          <div><label for="confirmation">Confirmar contraseña</label><input id="confirmation" name="confirmation" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></div>
+  <section id="welcome" class="welcome">
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+    <div class="background-grid"></div>
+    <div class="welcome-content">
+      <div class="scene" aria-hidden="true">
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <div class="orbit orbit-three"></div>
+        <div class="logo-object">
+          <div class="logo-back"></div>
+          <div class="logo-front">
+            <img src="/logo.png" alt="">
+          </div>
         </div>
-        <div class="password-help"><small>12 caracteres como mínimo, con mayúscula, minúscula, número y símbolo.</small><button type="button" class="ghost" id="toggle">Mostrar</button></div>
-        <section class="recovery">
-          <h2>Clave de recuperación</h2>
-          <p>Guárdala en un lugar privado para recuperar el acceso si olvidas tu contraseña. No se usa para iniciar sesión.</p>
-          <div class="copy-row"><input id="recoveryKey" aria-label="Clave de recuperación" readonly type="text" autocomplete="off" spellcheck="false"><button type="button" class="secondary" id="copy" disabled>Copiar</button></div>
-          <label class="check"><input id="savedRecovery" type="checkbox" required> He guardado mi clave de recuperación en un lugar seguro.</label>
-        </section>
-        <p id="message" role="status" aria-live="polite"></p>
-        <button id="submit" class="primary" type="submit" disabled>Crear administrador</button>
-      </form>
-    </section>
-    <section class="panel progress" id="progress" hidden>
-      <div class="spinner" aria-hidden="true"></div>
-      <h1>Preparando tu minimarket</h1>
-      <p>Tu cuenta quedó configurada. Estamos creando la base de datos local; esto puede tomar unos minutos.</p>
-    </section>
-    <footer>Tu información permanece en esta computadora. No necesitas Internet.</footer>
-  </main>
+        <div class="shadow"></div>
+      </div>
+      <span class="eyebrow">SISTEMA DE GESTIÓN COMERCIAL</span>
+      <h1>Minimarket Don Lucho</h1>
+      <p class="welcome-description">Tu negocio, conectado en todo momento.</p>
+      <div class="startup-loader" aria-hidden="true">
+        <div class="startup-loader-bar"></div>
+      </div>
+      <p id="status" class="startup-status" role="status" aria-live="polite">Preparando el aplicativo...</p>
+    </div>
+  </section>
 </body>
 </html>

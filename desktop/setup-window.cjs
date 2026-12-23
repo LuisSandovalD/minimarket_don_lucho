@@ -10,6 +10,7 @@ const resources=new Map([
   [url,['setup.html','text/html; charset=utf-8']],
   [origin+'/setup.css',['setup.css','text/css; charset=utf-8']],
   [origin+'/setup-renderer.js',['setup-renderer.js','text/javascript; charset=utf-8']],
+  [origin+'/welcome.js',['welcome.js','text/javascript; charset=utf-8']],
   [origin+'/logo.png',['logo.png','image/png']]
 ]);
 const channels=['mdl-setup:key','mdl-setup:copy','mdl-setup:submit'];
