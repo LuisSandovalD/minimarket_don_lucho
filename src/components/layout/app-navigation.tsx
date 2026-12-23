@@ -145,7 +145,7 @@ export function AppNavigation({ user, cashOpen, children }: AppNavigationProps) 
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
-                        <DesktopSyncButton />
+                        {user.permissions.includes("sync.view") && <DesktopSyncButton />}
                         <DesktopUpdateButton />
                         <Badge variant="secondary" className="hidden rounded-full px-3 py-1 font-normal lg:flex">
                             <span className={`mr-2 size-2 rounded-full ${cashOpen ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />

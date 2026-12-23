@@ -1,38 +1,32 @@
-
 <!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Minimarket Don Lucho</title>
+  <title>Configuración inicial · Minimarket Don Lucho</title>
   <link rel="stylesheet" href="/setup.css">
+  <script defer src="/setup-renderer.js"></script>
 </head>
 <body>
-  <section id="welcome" class="welcome">
-    <div class="ambient ambient-one"></div>
-    <div class="ambient ambient-two"></div>
-    <div class="background-grid"></div>
-    <div class="welcome-content">
-      <div class="scene" aria-hidden="true">
-        <div class="orbit orbit-one"></div>
-        <div class="orbit orbit-two"></div>
-        <div class="orbit orbit-three"></div>
-        <div class="logo-object">
-          <div class="logo-back"></div>
-          <div class="logo-front">
-            <img src="/logo.png" alt="">
-          </div>
-        </div>
-        <div class="shadow"></div>
-      </div>
-      <span class="eyebrow">SISTEMA DE GESTIÓN COMERCIAL</span>
-      <h1>Minimarket Don Lucho</h1>
-      <p class="welcome-description">Tu negocio, conectado en todo momento.</p>
-      <div class="startup-loader" aria-hidden="true">
-        <div class="startup-loader-bar"></div>
-      </div>
-      <p id="status" class="startup-status" role="status" aria-live="polite">Preparando el aplicativo...</p>
-    </div>
-  </section>
+  <main>
+    <header><img src="/logo.png" alt="" width="48" height="48"><div><h1>Minimarket Don Lucho</h1><p>Configuración inicial del equipo</p></div></header>
+    <section id="setup">
+      <h2>Administrador inicial</h2>
+      <p>Usa el mismo correo de tu administrador en la versión web para poder vincular el equipo. Crea una contraseña local; no necesitas conexión a internet para completar esta configuración.</p>
+      <form id="form">
+        <label for="name">Nombre y apellidos</label><input id="name" required minlength="2" maxlength="120" autocomplete="name">
+        <label for="email">Correo del administrador web</label><input id="email" type="email" required maxlength="254" autocomplete="email">
+        <label for="password">Contraseña local</label>
+        <div class="inline"><input id="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"><button type="button" id="toggle">Mostrar</button></div>
+        <small>Mínimo 12 caracteres, con mayúscula, minúscula, número y símbolo.</small>
+        <label for="confirmation">Confirmar contraseña</label><input id="confirmation" type="password" required autocomplete="new-password">
+        <label for="recoveryKey">Clave de recuperación de este equipo</label><div class="inline"><input id="recoveryKey" readonly><button type="button" id="copy" disabled>Copiar</button></div>
+        <label class="check"><input type="checkbox" id="savedRecovery" required> He guardado la clave de recuperación en un lugar seguro.</label>
+        <p id="message" role="alert"></p>
+        <button id="submit" type="submit" disabled>Configurar equipo</button>
+      </form>
+    </section>
+    <section id="progress" hidden><h2>Preparando el sistema</h2><p>Creando la base de datos local y el administrador. Espera a que se abra el inicio de sesión.</p><div class="startup-loader"><div class="startup-loader-bar"></div></div></section>
+  </main>
 </body>
 </html>

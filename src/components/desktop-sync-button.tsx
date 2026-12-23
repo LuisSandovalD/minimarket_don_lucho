@@ -4,7 +4,7 @@ import {useEffect,useState} from "react";
 import {Cloud,CloudOff,RefreshCw} from "lucide-react";
 import {Button} from "@/components/ui/button";
 
-type SyncStatus={cloudConnected:boolean;running:boolean;pendingUpload:number};
+type SyncStatus={linked:boolean;needsRelink?:boolean;cloudConnected:boolean;running:boolean;pendingUpload:number};
 type SyncApi={getStatus:()=>Promise<SyncStatus>;syncNow:()=>Promise<SyncStatus>;onStatus:(listener:(status:SyncStatus)=>void)=>()=>void};
 type DesktopApi={mdlDesktop?:{sync?:SyncApi}};
 
@@ -23,7 +23,7 @@ export function DesktopSyncButton(){
     <div className="flex items-center gap-1">
       <Icon className={`size-4 ${status.cloudConnected?"text-emerald-500":"text-muted-foreground"}`}/>
       {status.pendingUpload>0&&<span className="text-xs tabular-nums">{status.pendingUpload}</span>}
-      <Button type="button" variant="ghost" size="icon" disabled={status.running} title="Sincronizar ahora" onClick={()=>void api.syncNow()}><RefreshCw className={`size-4 ${status.running?"animate-spin":""}`}/></Button>
+      <Button type="button" variant="ghost" size="icon" disabled={status.running||!status.linked||status.needsRelink} title="Sincronizar ahora" onClick={()=>void api.syncNow().catch(()=>undefined)}><RefreshCw className={`size-4 ${status.running?"animate-spin":""}`}/></Button>
     </div>
   );
 }

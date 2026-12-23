@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { nativeLocalSyncRequest } from "@/lib/sync-request";
 import { apiError } from "@/lib/http";
 
 export async function GET(request: Request) {
   try {
-    if (process.env.MDL_DESKTOP_MODE !== "1" || request.headers.get("X-MDL-Desktop") !== process.env.MDL_DESKTOP_TOKEN) {
+    if (!nativeLocalSyncRequest(request)) {
       return NextResponse.json({ success: false, message: "Acceso no autorizado." }, { status: 403 });
     }
     const [pendingUpload, pendingApply, conflicts, pg] = await Promise.all([

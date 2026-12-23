@@ -16,6 +16,7 @@ export const deviceMetadataSchema = z.object({
 
 export const linkDeviceSchema = deviceMetadataSchema.extend({
   pairingCode: z.string().regex(/^\d{8}$/),
+  ownerEmail: z.email().trim().toLowerCase(),
 });
 
 export const syncOperationSchema = z.discriminatedUnion("kind", [

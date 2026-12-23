@@ -87,7 +87,17 @@ Copy-Item $node '.desktop-stage/node.exe'
 foreach ($name in @('.next-desktop','node_modules','prisma','package.json','package-lock.json','next.config.ts','tsconfig.json')) {
   Copy-Item $name '.desktop-stage/app/' -Recurse -Force
 }
-if (Test-Path '.env') { Copy-Item '.env' '.desktop-stage/app/.env' -Force }
+# Never distribute the developer's .env (database, auth and administrator secrets).
+# Only the public synchronization endpoint may be bundled.
+$syncUrl = $env:MDL_SYNC_API_URL
+if (!$syncUrl -and (Test-Path '.env')) {
+  $syncLine = Get-Content '.env' | Where-Object { $_ -match '^\s*MDL_SYNC_API_URL\s*=' } | Select-Object -Last 1
+  if ($syncLine) { $syncUrl = ($syncLine -split '=', 2)[1].Trim().Trim('"').Trim("'") }
+}
+if (!$syncUrl) { $syncUrl = 'https://minimarketdonlucho.vercel.app' }
+$syncUri = [Uri]$syncUrl
+if (!$syncUri.IsAbsoluteUri -or $syncUri.Scheme -ne 'https' -or $syncUri.UserInfo -or $syncUri.Query -or $syncUri.Fragment -or $syncUri.AbsolutePath -ne '/') { throw 'MDL_SYNC_API_URL debe ser un origen HTTPS sin credenciales ni rutas.' }
+Set-Content '.desktop-stage/app/.env' ('MDL_SYNC_API_URL="' + $syncUri.GetLeftPart([UriPartial]::Authority) + '"') -Encoding utf8
 if (Test-Path 'public') { Copy-Item 'public' '.desktop-stage/app/' -Recurse -Force }
 if (Test-Path '.desktop-stage/app/.next-desktop/cache') { Remove-Item '.desktop-stage/app/.next-desktop/cache' -Recurse -Force }
 New-Item '.desktop-stage/app/public/vendor' -ItemType Directory -Force | Out-Null

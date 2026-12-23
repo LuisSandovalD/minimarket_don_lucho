@@ -5,7 +5,7 @@ import { AppError } from "@/lib/errors";
 import { createSaleAs } from "@/modules/sales/service";
 import { createDeviceToken, createPairingCode, hashDeviceToken, hashPairingCode } from "./crypto";
 import { MAX_PULL_BATCH, type SyncOperationInput } from "./schemas";
-import { syncActor } from "./device-auth";
+import { requireSyncOwner, syncActor } from "./device-auth";
 
 const DEVICE_CREDENTIAL_DAYS = 90;
 
@@ -30,12 +30,16 @@ export async function createPairing(createdById: string) {
   return { code, expiresAt };
 }
 
-export async function linkDevice(input: { pairingCode: string; installationId: string; name: string; platform: "WINDOWS" | "WEB" | "ANDROID" | "IOS" | "IPADOS" | "UNKNOWN"; deviceType: "DESKTOP" | "LAPTOP" | "PHONE" | "TABLET" | "BROWSER" | "UNKNOWN"; appVersion: string; protocolVersion: 1 }) {
+export async function linkDevice(input: { pairingCode: string; ownerEmail: string; installationId: string; name: string; platform: "WINDOWS" | "WEB" | "ANDROID" | "IOS" | "IPADOS" | "UNKNOWN"; deviceType: "DESKTOP" | "LAPTOP" | "PHONE" | "TABLET" | "BROWSER" | "UNKNOWN"; appVersion: string; protocolVersion: 1 }) {
   const token = createDeviceToken();
   const now = new Date();
   return db.$transaction(async tx => {
     const pairing = await tx.syncPairingCode.findUnique({ where: { codeHash: hashPairingCode(input.pairingCode) } });
     if (!pairing || pairing.usedAt || pairing.expiresAt <= now) throw new AppError("PAIRING_CODE_INVALID", "El código de vinculación es inválido o venció.", 401);
+    const owner = await requireSyncOwner(pairing.createdById, tx);
+    if (owner.email !== input.ownerEmail.trim().toLowerCase()) throw new AppError("OWNER_MISMATCH", "Genera el código en la web con el mismo correo del administrador inicial del escritorio.", 403);
+    const existing = await tx.syncDevice.findUnique({ where: { installationId: input.installationId } });
+    if (existing?.userId && existing.userId !== owner.id) throw new AppError("DEVICE_OWNER_MISMATCH", "Esta instalación pertenece a otra cuenta. Contacta con el administrador.", 403);
     const claimed = await tx.syncPairingCode.updateMany({ where: { id: pairing.id, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });
     if (claimed.count !== 1) throw new AppError("PAIRING_CODE_USED", "El código de vinculación ya fue utilizado.", 409);
     const device = await tx.syncDevice.upsert({
@@ -45,9 +49,10 @@ export async function linkDevice(input: { pairingCode: string; installationId: s
     });
     await tx.syncPairingCode.update({ where: { id: pairing.id }, data: { deviceId: device.id } });
     await tx.syncDeviceCredential.updateMany({ where: { deviceId: device.id, revokedAt: null }, data: { revokedAt: now } });
-    await tx.syncDeviceCredential.create({ data: { deviceId: device.id, tokenHash: hashDeviceToken(token), expiresAt: credentialExpiry() } });
+    const expiresAt = credentialExpiry();
+    await tx.syncDeviceCredential.create({ data: { deviceId: device.id, tokenHash: hashDeviceToken(token), expiresAt } });
     await tx.syncCursor.upsert({ where: { deviceId: device.id }, create: { deviceId: device.id }, update: {} });
-    return { deviceId: device.id, token, expiresAt: credentialExpiry() };
+    return { deviceId: device.id, token, expiresAt, ownerEmail: owner.email };
   }, { isolationLevel: "Serializable" });
 }
 

@@ -10,6 +10,9 @@ import { toast } from "sonner";
 
 type SyncStatus = {
   linked: boolean;
+  ownerEmail?: string;
+  needsRelink?: boolean;
+  syncNotice?: string | null;
   running: boolean;
   cloudConnected: boolean;
   localConnected: boolean;
@@ -35,7 +38,7 @@ function getDesktopSyncApi() {
   return (window as unknown as DesktopApi).mdlDesktop?.sync;
 }
 
-function WebSyncCenter({ canManageDevices }: { canManageDevices: boolean }) {
+function WebSyncCenter({ canManageDevices, accountEmail }: { canManageDevices: boolean; accountEmail?: string }) {
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +95,8 @@ function WebSyncCenter({ canManageDevices }: { canManageDevices: boolean }) {
       </CardHeader>
       <CardContent className="grid gap-3">
         {canManageDevices ? <>
-          <p className="text-sm text-muted-foreground">Genera un código de un solo uso, válido durante 10 minutos. Introdúcelo en Configuración → Centro de sincronización de la aplicación de escritorio.</p>
+          <p className="text-sm text-muted-foreground">Genera un código de un solo uso, válido durante 10 minutos. El correo del administrador inicial del escritorio debe coincidir con tu cuenta web. Introdúcelo en Configuración → Centro de sincronización de la aplicación de escritorio.</p>
+          {accountEmail && <p className="text-sm">Cuenta autorizada: <strong>{accountEmail}</strong></p>}
           <Button type="button" className="w-fit" disabled={busy} onClick={() => void generateCode()}>
             <KeyRound className="mr-2 size-4" />{busy ? "Generando…" : "Generar código de vinculación"}
           </Button>
@@ -113,7 +117,7 @@ function WebSyncCenter({ canManageDevices }: { canManageDevices: boolean }) {
   );
 }
 
-function DesktopSyncCenter() {
+function DesktopSyncCenter({ canManageDevices, canSync }: { canManageDevices: boolean; canSync: boolean }) {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [code, setCode] = useState("");
   const [checking, setChecking] = useState(false);
@@ -143,20 +147,20 @@ function DesktopSyncCenter() {
 
   async function syncNow() {
     const api = getDesktopSyncApi();
-    if (!api || !status?.linked || checking || status.running) return;
+    if (!api || !canSync || !status?.linked || status.needsRelink || checking || status.running) return;
     setChecking(true);
     try {
       const next = await api.syncNow();
       setStatus(next);
       if (!next.cloudConnected || next.lastError) toast.error(next.lastError || "No se pudo contactar con la nube.");
-      else toast.success("Sincronización completada.");
+      else toast.success("Comunicación con la nube comprobada.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo sincronizar."); }
     finally { setChecking(false); }
   }
 
   async function link() {
     const api = getDesktopSyncApi();
-    if (!api || !status || status.linked || checking || !/^\d{8}$/.test(code)) return;
+    if (!api || !canManageDevices || !status || (status.linked && !status.needsRelink) || checking || !/^\d{8}$/.test(code)) return;
     setChecking(true);
     try {
       const next = await api.link(code);
@@ -176,22 +180,25 @@ function DesktopSyncCenter() {
     <Card className="panel-surface w-full rounded-2xl border shadow-sm">
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-4">
         <div><CardTitle>Centro de sincronización</CardTitle><CardDescription>Estado de PostgreSQL local y de la nube central.</CardDescription></div>
-        <Button type="button" variant="outline" size="sm" disabled={checking || !status?.linked || status.running} onClick={() => void syncNow()}><RefreshCw className={`mr-2 size-4 ${status?.running ? "animate-spin" : ""}`} />Sincronizar ahora</Button>
+        <Button type="button" variant="outline" size="sm" disabled={!canSync || checking || !status?.linked || status.needsRelink || status.running} onClick={() => void syncNow()}><RefreshCw className={`mr-2 size-4 ${status?.running ? "animate-spin" : ""}`} />Sincronizar ahora</Button>
       </CardHeader>
       <CardContent className="grid gap-3 md:grid-cols-2">
         {bridgeError ? <p role="alert" className="text-sm text-destructive md:col-span-2">{bridgeError}</p> : !status ? <p role="status" className="text-sm text-muted-foreground md:col-span-2">Consultando el estado del dispositivo…</p> : <>
-          <div className="rounded-lg border p-3"><div className="flex items-center gap-2 text-sm font-medium">{status.cloudConnected ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}{status.cloudConnected ? "Nube conectada" : status.linked ? "Nube no disponible" : "Pendiente de vinculación"}</div><p className="mt-1 text-xs text-muted-foreground">Última sincronización: {status.lastSync ? new Date(status.lastSync).toLocaleString("es-PE") : "Nunca"}</p></div>
+          <div className="rounded-lg border p-3"><div className="flex items-center gap-2 text-sm font-medium">{status.cloudConnected ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}{status.cloudConnected ? "Nube conectada" : status.needsRelink ? "Vinculación requerida" : status.linked ? "Nube no disponible" : "Pendiente de vinculación"}</div><p className="mt-1 text-xs text-muted-foreground">Última sincronización: {status.lastSync ? new Date(status.lastSync).toLocaleString("es-PE") : "Nunca"}</p></div>
           <div className="rounded-lg border p-3"><p className="text-sm font-medium">PostgreSQL local</p><Badge variant="secondary" className="mt-2">{status.postgres || (status.localConnected ? "Conectado" : "Sin conexión")}</Badge></div>
           <div className="rounded-lg border p-3"><p className="text-sm font-medium">Dispositivo vinculado</p><p className="mt-1 break-all text-xs text-muted-foreground">{status.device || "No vinculado"}</p></div>
-          <div className="rounded-lg border p-3"><p className="text-sm font-medium">Operaciones pendientes</p><p className="mt-1 text-sm">Subir: {status.pendingUpload} · Aplicar: {status.pendingApply} · Conflictos: {status.conflicts}</p></div>
-          {!status.linked && <div className="grid gap-2 md:col-span-2">
+          <div className="rounded-lg border p-3"><p className="text-sm font-medium">Operaciones pendientes</p><p className="mt-1 text-sm">Subir: {status.pendingUpload} · Cambios registrados: {status.pendingApply} · Conflictos: {status.conflicts}</p></div>
+          {status.ownerEmail && <p className="text-sm md:col-span-2">Administrador inicial: <strong>{status.ownerEmail}</strong></p>}
+          {(!status.linked || status.needsRelink) && canManageDevices && <div className="grid gap-2 md:col-span-2">
             <label htmlFor="desktop-pairing-code" className="text-sm font-medium">Código de vinculación de 8 dígitos</label>
-            <p className="text-xs text-muted-foreground">Obtén el código en Configuración → Vinculación de dispositivos de la versión web.</p>
+            <p className="text-xs text-muted-foreground">Obtén el código en Configuración → Vinculación de dispositivos de la versión web, iniciando sesión con el mismo correo del administrador inicial.</p>
             <div className="flex flex-wrap gap-2">
               <Input id="desktop-pairing-code" className="min-w-40 flex-1" inputMode="numeric" autoComplete="off" maxLength={8} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="00000000" disabled={checking} />
-              <Button type="button" disabled={checking || !/^\d{8}$/.test(code)} onClick={() => void link()}>{checking ? "Vinculando…" : "Vincular"}</Button>
+              <Button type="button" disabled={checking || !/^\d{8}$/.test(code)} onClick={() => void link()}>{checking ? "Vinculando…" : status.needsRelink ? "Volver a vincular" : "Vincular"}</Button>
             </div>
           </div>}
+          {(!status.linked || status.needsRelink) && !canManageDevices && <p className="text-sm text-muted-foreground md:col-span-2">Solo el administrador inicial puede vincular este equipo.</p>}
+          {status.syncNotice && <p role="status" className="rounded-lg border p-3 text-sm text-muted-foreground md:col-span-2">{status.syncNotice}</p>}
           {status.lastError && <div className="rounded-lg border border-destructive/30 p-3 md:col-span-2"><p className="text-sm font-medium text-destructive">Último error</p><p className="mt-1 text-xs">{status.lastError}</p></div>}
           {status.history.length > 0 && <div className="rounded-lg border p-3 md:col-span-2"><p className="text-sm font-medium">Historial de errores</p>{status.history.slice(0, 5).map((item, index) => <p key={`${item.at}-${index}`} className="mt-1 text-xs text-muted-foreground">{new Date(item.at).toLocaleString("es-PE")}: {item.message}</p>)}</div>}
         </>}
@@ -200,6 +207,6 @@ function DesktopSyncCenter() {
   );
 }
 
-export function SyncCenter({ desktop, canManageDevices }: { desktop: boolean; canManageDevices: boolean }) {
-  return desktop ? <DesktopSyncCenter /> : <WebSyncCenter canManageDevices={canManageDevices} />;
+export function SyncCenter({ desktop, canManageDevices, canSync = canManageDevices, accountEmail }: { desktop: boolean; canManageDevices: boolean; canSync?: boolean; accountEmail?: string }) {
+  return desktop ? <DesktopSyncCenter canManageDevices={canManageDevices} canSync={canSync} /> : <WebSyncCenter canManageDevices={canManageDevices} accountEmail={accountEmail} />;
 }

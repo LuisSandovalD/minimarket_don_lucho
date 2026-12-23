@@ -12,6 +12,7 @@ const {secret,digest,localUrl,rendererUrl,headersFor}=require('./security.cjs');
 const {createConfigStore,newPendingConfig,finishSetup,ownerOf}=require('./local-config.cjs');
 const {createUpdater}=require('./updater.cjs');
 const {createSync}=require('./sync.cjs');
+const {openSetup}=require('./setup-window.cjs');
 const {createWindowsCrypto}=require('./windows-crypto.cjs');
 const {runLocal,sanitize}=require('./process-runner.cjs');
 if(process.platform!=='win32'){app.whenReady().then(()=>{dialog.showErrorBox('Minimarket Don Lucho','Esta compilación requiere Windows.');app.quit();});}
@@ -54,9 +55,6 @@ else{
   }
   const desktopEnv=readEnvFile(path.join(source,'.env'));
   for(const [name,value] of Object.entries(desktopEnv))if(process.env[name]===undefined)process.env[name]=value;
-  if(!process.env.ADMIN_NAME&&!desktopEnv.ADMIN_NAME)throw Error('Falta ADMIN_NAME en el archivo de configuración.');
-  if(!process.env.ADMIN_EMAIL&&!desktopEnv.ADMIN_EMAIL)throw Error('Falta ADMIN_EMAIL en el archivo de configuración.');
-  if(!process.env.ADMIN_PASSWORD&&!desktopEnv.ADMIN_PASSWORD)throw Error('Falta ADMIN_PASSWORD en el archivo de configuración.');
   const pg=path.join(rt,'pgsql','bin');
   const node=path.join(rt,'node.exe');
   const data=path.join(base,'database');
@@ -138,11 +136,9 @@ else{
     }
     if(reopening && (!c.seeded || ownerOf(c)!==smokeIdentity.email))throw Error('El perfil de prueba no conservó su inicialización.');
     if(c.setupPending){
-      const identity=smoke?smokeIdentity:{name:process.env.ADMIN_NAME,email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD};
-      c={...c,adminName:String(identity.name||identity.name).trim(),adminEmail:String(identity.email||identity.email).trim().toLowerCase(),initialPassword:String(identity.password||identity.password)};
-      delete c.setupPending;
-      await save(c);
-      mark('Configuración inicial: credenciales cargadas desde entorno');
+      c=await openSetup({config:c,save,smoke,smokeIdentity,testProfile,onWindow:window=>{setupWindow=window;}});
+      if(!c){app.quit();return;}
+      mark('Configuración inicial: administrador guardado de forma cifrada');
     }
     if(closing)return;
     const ownerEmail=ownerOf(c);
@@ -219,7 +215,7 @@ else{
     ipcMain.handle('mdl:app:version',e=>e.sender===win.webContents&&e.senderFrame?.url?.startsWith(origin+'/')?app.getVersion():null);
     updater=createUpdater({getWindow:()=>win,onInstall:()=>{pendingUpdateInstall=true;app.quit();},allowedOrigin:origin,mark});
     updater.start();
-    syncEngine=createSync({app,getWindow:()=>win,origin,token,c,save,mark});
+    syncEngine=createSync({app,getWindow:()=>win,origin,token,c,save,mark,ownerEmail});
     syncEngine.start();
     mark('Ventana de acceso: lista');
     if(setupWindow&&!setupWindow.isDestroyed())setupWindow.close();
