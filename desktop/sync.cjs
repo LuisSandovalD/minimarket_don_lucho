@@ -43,10 +43,13 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
       const url=centralUrl();
       if(c.sync.apiUrl && new URL(c.sync.apiUrl).origin!==url)throw Object.assign(Error('La dirección central cambió. Vincula nuevamente este equipo.'),{code:'OWNER_MISMATCH'});
       const data=await json(`${url}/api/v1/sync/status`,{headers:{authorization:deviceAuthorization()}});
-      if(data.data?.ownerEmail?.toLowerCase()!==ownerEmail.toLowerCase())throw Object.assign(Error('La cuenta web vinculada no coincide con el administrador inicial del equipo. Verifica la cuenta y genera un nuevo código.'),{code:'OWNER_MISMATCH'});
+      if(!data.data?.ownerEmail)throw Error('Actualiza primero la versión web: el servidor no confirma el correo del administrador.');
+      if(data.data.ownerEmail.toLowerCase()!==ownerEmail.toLowerCase())throw Object.assign(Error('La cuenta web vinculada no coincide con el administrador inicial del equipo. Verifica la cuenta y genera un nuevo código.'),{code:'OWNER_MISMATCH'});
       status={...status,cloudConnected:true,linked:true,needsRelink:false,device:c.sync.deviceId,serverCursor:data.data?.serverCursor||'0',conflicts:Number(data.data?.conflicts||0)};
       // A previous local registration may have failed after the cloud issued the token.
-      if(status.localConnected)await registerLocal();
+      if(status.localConnected){
+        try{await registerLocal();}catch(error){status={...status,lastError:'Vinculación local: '+error.message};}
+      }
     }catch(error){
       status={...status,cloudConnected:false,lastError:error.message,needsRelink:['DEVICE_UNAUTHORIZED','DEVICE_OWNER_FORBIDDEN','USER_REVOKED','DEVICE_WITHOUT_USER','OWNER_MISMATCH','DEVICE_OWNER_MISMATCH'].includes(error.code)};
     }
@@ -75,7 +78,7 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
     running=true;status={...status,running:true,lastError:null};send();
     try{
       await refresh();
-      if(!status.linked||!status.cloudConnected||!status.localConnected||status.lastError)return status;
+      if(!status.linked||!status.cloudConnected||!status.localConnected||status.lastError)throw Error(status.lastError||'El equipo todavía no está vinculado o no tiene conexión con ambas bases.');
       const url=centralUrl();
       const outbox=await json(origin+'/api/desktop-sync/outbox',{headers:{'X-MDL-Desktop':token}});
       const operations=(outbox.data||[]).map(event=>{
@@ -90,7 +93,7 @@ function createSync({app,getWindow,origin,token,c,save,ownerEmail,mark=()=>{}}){
       // The old pull endpoint only recorded a log, without applying business rows.
       // Never acknowledge a cloud cursor as applied until a real applier exists.
       await refresh();
-      status={...status,syncNotice:'La comunicación y el envío de ventas se comprobaron. La descarga y aplicación de cambios de la nube aún requieren implementación.'};
+      status={...status,syncNotice:'Conexión comprobada. El envío admite ventas; la aplicación de cambios de la nube en PostgreSQL local aún requiere implementación.'};
       mark('Sincronización: comunicación comprobada');
     }catch(error){status={...status,lastError:error.message};status.history=[{at:new Date().toISOString(),message:error.message},...status.history].slice(0,20);send();}
     finally{running=false;status={...status,running:false};send();}
