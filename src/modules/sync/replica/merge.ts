@@ -45,16 +45,33 @@ function changedAggregates(table: Table, field: string, base: Snapshot | null, n
 export function mergeSnapshots(base: Snapshot | null, local: Snapshot, cloud: Snapshot): Snapshot {
   const result = {} as Snapshot;
   const conflicts: string[] = [];
-  if (base) for (const [table, field] of [
+  for (const [table, field] of [
     ["InventoryMovement","productId"], ["CreditMovement","creditId"], ["CashMovement","cashSessionId"],
   ] as const) {
     const l = changedAggregates(table,field,base,local);
     const r = changedAggregates(table,field,base,cloud);
-    // Identical replicated movements (e.g. after a receipt retry) are not new conflicts.
-    const cloudIndex = indexed(table,cloud[table]);
-    const same = local[table].length === cloud[table].length &&
-      local[table].every(row => equalRow(table,row,cloudIndex.get(keyOf(table,row))));
-    if (!same && [...l].some(key => r.has(key))) conflicts.push(table + ": movimientos concurrentes en el mismo saldo");
+    // Only genuinely divergent movements conflict on an initial reconciliation.
+    // An existing shared history copied to both databases is not a second sale.
+    if (!base) {
+      const li=indexed(table,local[table]),ri=indexed(table,cloud[table]);
+      const localOnly=new Set(local[table].filter(row=>!equalRow(table,row,ri.get(keyOf(table,row)))).map(row=>String(row[field])));
+      const cloudOnly=new Set(cloud[table].filter(row=>!equalRow(table,row,li.get(keyOf(table,row)))).map(row=>String(row[field])));
+      if([...localOnly].some(key=>cloudOnly.has(key))) conflicts.push(table+": historial inicial divergente");
+    } else {
+      const cloudIndex = indexed(table,cloud[table]);
+      const same = local[table].length === cloud[table].length &&
+        local[table].every(row => equalRow(table,row,cloudIndex.get(keyOf(table,row))));
+      if (!same && [...l].some(key => r.has(key))) conflicts.push(table + ": movimientos concurrentes en el mismo saldo");
+    }
+  }
+  if (base) {
+    const previous=indexed("CashSession",base.CashSession);
+    const closing=(snapshot:Snapshot)=>new Set(snapshot.CashSession.filter(row=>{
+      const old=previous.get(keyOf("CashSession",row));
+      return old?.status==="OPEN" && row.status!=="OPEN";
+    }).map(row=>String(row.id)));
+    const l=changedAggregates("CashMovement","cashSessionId",base,local),r=changedAggregates("CashMovement","cashSessionId",base,cloud);
+    if([...closing(local)].some(id=>r.has(id))||[...closing(cloud)].some(id=>l.has(id))) conflicts.push("CashSession: cierre de caja concurrente con movimientos");
   }
   for (const table of TABLES) {
     const b = indexed(table,base?.[table] ?? []), l = indexed(table,local[table]), r = indexed(table,cloud[table]);

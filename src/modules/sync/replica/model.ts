@@ -115,6 +115,15 @@ export function ensureSnapshot(input: unknown): Snapshot {
   return snapshot;
 }
 export function validateUnique(snapshot: Snapshot) {
+  // The business service permits at most one open cash session per cashier
+  // and register. Independent offline opens must be reconciled explicitly.
+  for (const field of ["userId","cashRegisterId"]) {
+    const open = new Set<unknown>();
+    for (const row of snapshot.CashSession.filter(row=>row.status==="OPEN")) {
+      if(open.has(row[field])) throw new AppError("REPLICA_CONFLICT","Hay dos cajas abiertas para el mismo usuario o caja registradora. Cierra la sesión correspondiente en uno de los sistemas antes de conciliar.",409);
+      open.add(row[field]);
+    }
+  }
   for (const table of TABLES) {
     for (const fields of [metadata[table].pk, ...metadata[table].unique]) {
       const seen = new Set<string>();

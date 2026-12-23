@@ -109,4 +109,23 @@ describe("Conciliación de tablas comerciales",()=>{
     r.Brand[0].active=false;
     expect(revision(l)).not.toBe(revision(r));
   });
+  it("bloquea dos aperturas de la misma caja offline",()=>{
+    const l=empty(),r=empty();
+    l.CashSession.push(row("CashSession",{id:"local-session",status:"OPEN",cashRegisterId:"register",userId:"u"}));
+    r.CashSession.push(row("CashSession",{id:"web-session",status:"OPEN",cashRegisterId:"register",userId:"u"}));
+    expect(()=>mergeSnapshots(null,l,r)).toThrow(/dos cajas abiertas/);
+  });
+  it("no permite cerrar caja mientras el otro nodo agrega movimientos",()=>{
+    const b=empty();b.CashSession.push(row("CashSession",{id:"session",status:"OPEN"}));
+    const l=clone(b),r=clone(b);l.CashSession[0].status="CLOSED";
+    r.CashMovement.push(row("CashMovement",{id:"payment",cashSessionId:"session"}));
+    expect(()=>mergeSnapshots(b,l,r)).toThrow(/cierre de caja concurrente/);
+  });
+  it("detecta historiales iniciales divergentes sobre un mismo producto",()=>{
+    const l=empty(),r=empty();
+    l.InventoryMovement.push(row("InventoryMovement",{id:"local-m",productId:"same-product"}));
+    r.InventoryMovement.push(row("InventoryMovement",{id:"cloud-m",productId:"same-product"}));
+    expect(()=>mergeSnapshots(null,l,r)).toThrow(/historial inicial divergente/);
+  });
+
 });
