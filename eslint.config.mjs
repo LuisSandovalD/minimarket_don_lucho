@@ -8,11 +8,22 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     "coverage/**",
+    "test-results/**",
+    "playwright-report/**",
+    "blob-report/**",
     "prisma/migrations/**",
     ".next-desktop/**",
     ".desktop-stage/**",
     ".desktop-cache/**",
+    ".gradle-mobile/**",
+    ".capacitor-web/**",
+    "android/**",
+    "ios/**",
     "dist/**",
+    ".capacitor-web/**",
+    ".gradle-mobile/**",
+    "android/**",
+    "ios/**",
     "desktop/**",
     ".github/modernize/.runtime/**"
   ])

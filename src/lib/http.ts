@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { AppError, failure } from "./errors";
+import { nativeMobileRequest } from "./sync-request";
 
 function originOf(url: string | null): string | null {
   if (!url) return null;
@@ -8,6 +9,7 @@ function originOf(url: string | null): string | null {
 
 export function checkOrigin(request: Request) {
   if (["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase())) return;
+  if (nativeMobileRequest(request)) return;
   const origin = originOf(request.headers.get("origin"));
   const refererOrigin = originOf(request.headers.get("referer"));
   const configured = originOf(process.env.APP_URL || "");

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Minimarket Don Lucho</string>
+    <string name="title_activity_main">Minimarket Don Lucho</string>
+    <string name="package_name">com.donlucho.minimarket</string>
+    <string name="custom_url_scheme">com.donlucho.minimarket</string>
+</resources>

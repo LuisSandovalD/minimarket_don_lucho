@@ -27,8 +27,21 @@ const localDeviceRoutes: Record<string, string> = {
   "/api/desktop-sync/authorize": "POST",
 };
 
-function nativeRequest(request: Request) {
+export function nativeRequest(request: Request) {
   return !request.headers.has("origin") && !request.headers.has("referer") && !request.headers.has("sec-fetch-site");
+}
+
+const mobilePublicRoutes: Record<string, string> = {
+  "/api/mobile/auth/login": "POST",
+  "/api/v1/sync/devices/link": "POST",
+};
+
+export function nativeMobileRequest(request: Request) {
+  if (!nativeRequest(request) || request.headers.get("x-mdl-client") !== "capacitor") return false;
+  const path = new URL(request.url).pathname;
+  if (mobilePublicRoutes[path] === request.method) return true;
+  const [scheme, token, ...rest] = (request.headers.get("authorization") ?? "").trim().split(/\s+/);
+  return scheme === "Session" && /^[A-Za-z0-9_-]{43}$/.test(token ?? "") && rest.length === 0;
 }
 
 export function nativeCloudSyncRequest(request: Request) {

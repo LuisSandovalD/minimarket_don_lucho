@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { nativeCloudSyncRequest } from "./sync-request";
+import { nativeCloudSyncRequest, nativeMobileRequest } from "./sync-request";
 import { DEVICE_COOKIE, DEVICE_PATH, deviceAllowed, deviceRequired, networkAllowed, desktopMode, desktopAllowed } from "./private-access";
 
 const noStore = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" };
@@ -20,7 +20,7 @@ export async function privateAccessResponse(request: NextRequest) {
   if (!networkAllowed(request.headers, process.env)) return deny(request,"NETWORK_DENIED");
   // Native clients prove authorization with the pairing code or device token in
   // their route handlers; the private network restriction above still applies.
-  if (nativeCloudSyncRequest(request)) return null;
+  if (nativeCloudSyncRequest(request) || nativeMobileRequest(request)) return null;
   const enabled = deviceRequired(process.env);
   const authorized = deviceAllowed(request.cookies.get(DEVICE_COOKIE)?.value, process.env);
   const path = request.nextUrl.pathname;

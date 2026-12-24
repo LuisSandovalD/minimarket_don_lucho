@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { privateAccessResponse } from "@/lib/private-access-response";
-import { nativeCloudSyncRequest, nativeLocalSyncRequest } from "@/lib/sync-request";
+import { nativeCloudSyncRequest, nativeLocalSyncRequest, nativeMobileRequest } from "@/lib/sync-request";
 import { DEVICE_PATH, deviceRequired, trustedVercelIp } from "@/lib/private-access";
 
 const protectedPaths = ["/dashboard", "/pos", "/products", "/inventory", "/sales", "/customers", "/credits", "/purchases", "/cash", "/expenses", "/finance", "/operations", "/reports", "/audit", "/settings", "/users", "/manage", "/management", "/imports", "/profile"];
@@ -43,8 +43,8 @@ export async function proxy(request: NextRequest) {
   if (isApi) {
     const contentLength = Number(request.headers.get("content-length") || 0);
     if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) return NextResponse.json({ success: false, code: "PAYLOAD_TOO_LARGE", message: "Solicitud demasiado grande." }, { status: 413, headers: { "cache-control": "no-store" } });
-    const nativeSync = nativeCloudSyncRequest(request) || nativeLocalSyncRequest(request);
-    if (unsafe && !nativeSync && (request.headers.get("sec-fetch-site") === "cross-site" || !verifiedSameOrigin(request))) return NextResponse.json({ success: false, code: "INVALID_ORIGIN", message: "Origen no autorizado." }, { status: 403, headers: { "cache-control": "no-store" } });
+    const nativeApi = nativeCloudSyncRequest(request) || nativeLocalSyncRequest(request) || nativeMobileRequest(request);
+    if (unsafe && !nativeApi && (request.headers.get("sec-fetch-site") === "cross-site" || !verifiedSameOrigin(request))) return NextResponse.json({ success: false, code: "INVALID_ORIGIN", message: "Origen no autorizado." }, { status: 403, headers: { "cache-control": "no-store" } });
     const limit = unsafe ? 60 : 240;
     if (!burstAllowed(`${ip(request)}:${unsafe ? "write" : "read"}`, limit)) return NextResponse.json({ success: false, code: "RATE_LIMITED", message: "Demasiadas solicitudes. Intenta nuevamente en un minuto." }, { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } });
   }

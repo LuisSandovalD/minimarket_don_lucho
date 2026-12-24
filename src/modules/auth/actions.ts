@@ -3,40 +3,24 @@ import { redirect } from "next/navigation";
 import { timingSafeEqual } from "node:crypto";
 import { desktopMode } from "@/lib/private-access";
 import { db } from "@/lib/db";
-import { audit } from "@/lib/audit";
 import { assertPrivateAccess, createSession, createToken, destroySession, hashPassword, hashToken, verifyPassword } from "@/lib/auth";
 import { failure, type ActionResult, AppError } from "@/lib/errors";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { forgotSchema, loginSchema, resetSchema } from "./schemas";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { authenticateCredentials, invalidLogin } from "./credentials";
 
-const invalidLogin = { success: false, code: "INVALID_CREDENTIALS", message: "Correo o contraseña incorrectos." } as const;
+import { audit } from "@/lib/audit";
 
 export async function loginAction(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
     await assertPrivateAccess();
     const input = loginSchema.parse(Object.fromEntries(formData));
     const address = await clientIp();
-    await Promise.all([rateLimit("login-account", input.email, 10, 900), rateLimit("login-ip", address, 30, 900)]);
-    const user = await db.user.findUnique({ where: { email: input.email } });
-    if (!user || !user.active || user.deletedAt) {
-      await audit({ userId: user?.id, action: "LOGIN_FAILED", module: "auth", resource: "Session", metadata: { email: input.email, reason: "invalid-account" } });
-      return invalidLogin;
-    }
-    if (user.lockedUntil && user.lockedUntil > new Date()) {
-      await audit({ userId: user.id, action: "LOGIN_BLOCKED", module: "auth", resource: "Session", metadata: { email: input.email } });
-      return invalidLogin;
-    }
-    if (!await verifyPassword(user.passwordHash, input.password)) {
-      const attempts = user.failedLoginCount + 1;
-      await db.user.update({ where: { id: user.id }, data: { failedLoginCount: attempts >= 5 ? 0 : attempts, lockedUntil: attempts >= 5 ? new Date(Date.now() + 15 * 60000) : null } });
-      await audit({ userId: user.id, action: "LOGIN_FAILED", module: "auth", resource: "Session", metadata: { email: input.email, attempt: Math.min(attempts, 5) } });
-      return invalidLogin;
-    }
-    await db.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null } });
+    const user = await authenticateCredentials(input, address);
+    if (!user) return invalidLogin;
     await createSession(user.id);
-    await audit({ userId: user.id, action: "LOGIN", module: "auth", resource: "Session" });
   } catch (error) { return failure(error); }
   redirect("/dashboard");
 }

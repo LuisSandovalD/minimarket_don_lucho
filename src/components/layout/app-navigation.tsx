@@ -22,7 +22,7 @@ type NavItem = { label: string; href: string; icon: LucideIcon; permissions: str
 type NavigationUser = { name: string; imageUrl?: string | null; roles: string[]; permissions: string[] };
 type AppNavigationProps = { user: NavigationUser; cashOpen: boolean; children: ReactNode };
 
-const logoImage = process.env.NEXT_PUBLIC_LOGO_IMAGE;
+const logoImage = process.env.NEXT_PUBLIC_LOGO_IMAGE || "/images/logo.png";
 
 const navigationSections: { label: string; items: NavItem[] }[] = [
     {

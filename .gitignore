@@ -14,6 +14,10 @@ out/
 
 # Pruebas
 coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 
 # Registros y archivos temporales
 *.log
@@ -50,6 +54,7 @@ ios/App/App/public/
 ios/build/
 ios/App/build/
 ios/App/Pods/
+ios/DerivedData/
 **/DerivedData/
 **/xcuserdata/
 *.xcuserstate
@@ -79,3 +84,4 @@ desktop/integrity-signing-key*
 
 # Vercel
 .vercel/
+.idea/
