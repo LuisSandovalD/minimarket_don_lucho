@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/http";
-import { createMobileSession, getSessionUser } from "@/lib/auth";
+import { createMobileSession } from "@/lib/auth";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
 import { loginSchema } from "@/modules/auth/schemas";
 import { authenticateCredentials, invalidLogin } from "@/modules/auth/credentials";

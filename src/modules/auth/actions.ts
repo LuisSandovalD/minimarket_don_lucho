@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { timingSafeEqual } from "node:crypto";
 import { desktopMode } from "@/lib/private-access";
 import { db } from "@/lib/db";
-import { assertPrivateAccess, createSession, createToken, destroySession, hashPassword, hashToken, verifyPassword } from "@/lib/auth";
+import { assertPrivateAccess, createSession, createToken, destroySession, hashPassword, hashToken } from "@/lib/auth";
 import { failure, type ActionResult, AppError } from "@/lib/errors";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
