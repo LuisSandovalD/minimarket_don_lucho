@@ -2,7 +2,7 @@ import { AppError } from "@/lib/errors";
 import { TABLES, type Row, type Snapshot, type Table, equalRow, keyOf, validateUnique, checkSize } from "./model";
 
 const balanceTables = new Set<Table>(["Product", "ProductBatch", "CustomerCredit", "CashSession"]);
-const appendOnly = new Set<Table>(["AuditLog"]);
+const appendOnly = new Set<Table>(["AuditLog", "CashMovement"]);
 const settingsDefaults: Record<string,unknown> = {
   businessName:"MINIMARKET DON LUCHO",ruc:null,address:null,phone:null,logoUrl:null,logoPublicId:null,
   currency:"PEN",skuPrefix:"DL",salePrefix:"V",taxRate:"18.00",defaultMinimumStock:"5.0000",
@@ -41,12 +41,13 @@ function changedAggregates(table: Table, field: string, base: Snapshot | null, n
 }
 
 /** Three-way merge: distinct records combine; concurrent changes to the same
- * balance or record stop the entire exchange. No last-writer-wins stock rule. */
+ * stock or credit balance stop the exchange. Cash movements are immutable
+ * ledger entries, so independent inserts can be combined by ID. */
 export function mergeSnapshots(base: Snapshot | null, local: Snapshot, cloud: Snapshot): Snapshot {
   const result = {} as Snapshot;
   const conflicts: string[] = [];
   for (const [table, field] of [
-    ["InventoryMovement","productId"], ["CreditMovement","creditId"], ["CashMovement","cashSessionId"],
+    ["InventoryMovement","productId"], ["CreditMovement","creditId"],
   ] as const) {
     const l = changedAggregates(table,field,base,local);
     const r = changedAggregates(table,field,base,cloud);
@@ -63,15 +64,6 @@ export function mergeSnapshots(base: Snapshot | null, local: Snapshot, cloud: Sn
         local[table].every(row => equalRow(table,row,cloudIndex.get(keyOf(table,row))));
       if (!same && [...l].some(key => r.has(key))) conflicts.push(table + ": movimientos concurrentes en el mismo saldo");
     }
-  }
-  if (base) {
-    const previous=indexed("CashSession",base.CashSession);
-    const closing=(snapshot:Snapshot)=>new Set(snapshot.CashSession.filter(row=>{
-      const old=previous.get(keyOf("CashSession",row));
-      return old?.status==="OPEN" && row.status!=="OPEN";
-    }).map(row=>String(row.id)));
-    const l=changedAggregates("CashMovement","cashSessionId",base,local),r=changedAggregates("CashMovement","cashSessionId",base,cloud);
-    if([...closing(local)].some(id=>r.has(id))||[...closing(cloud)].some(id=>l.has(id))) conflicts.push("CashSession: cierre de caja concurrente con movimientos");
   }
   for (const table of TABLES) {
     const b = indexed(table,base?.[table] ?? []), l = indexed(table,local[table]), r = indexed(table,cloud[table]);
@@ -97,6 +89,36 @@ export function mergeSnapshots(base: Snapshot | null, local: Snapshot, cloud: Sn
       else conflicts.push(table + " " + key);
       if (resolved) result[table].push(resolved);
     }
+  }
+  // CashSession has no running balance: while open, totals are calculated
+  // from the signed ledger entries. The three-way union above preserves each
+  // distinct movement exactly once. A closed session, however, records a
+  // counted/expected amount and must never acquire uncounted movements.
+  const movementsBySession = (snapshot: Snapshot | null) => {
+    const sessions = new Map<string, Map<string, Row>>();
+    for (const movement of snapshot?.CashMovement ?? []) {
+      const id = String(movement.cashSessionId);
+      if (!sessions.has(id)) sessions.set(id, new Map());
+      sessions.get(id)!.set(keyOf("CashMovement", movement), movement);
+    }
+    return sessions;
+  };
+  const histories = [base, local, cloud, result].map(movementsBySession);
+  const sessionIndexes = [base, local, cloud].map(snapshot => indexed("CashSession", snapshot?.CashSession ?? []));
+  for (const session of result.CashSession.filter(row => row.status === "CLOSED")) {
+    const id = String(session.id), key = keyOf("CashSession", session);
+    const mergedHistory = histories[3].get(id) ?? new Map<string, Row>();
+    const matchesHistory = (index: number) => {
+      const history = histories[index].get(id) ?? new Map<string, Row>();
+      return history.size === mergedHistory.size && [...history].every(([k, row]) => equalRow("CashMovement", row, mergedHistory.get(k)));
+    };
+    // On first link, and on later exchanges, the merged history must match
+    // the ledger of a node that actually recorded the selected close.
+    const old = sessionIndexes[0].get(key);
+    const valid = old?.status === "CLOSED"
+      ? matchesHistory(0)
+      : [1, 2].filter(index => equalRow("CashSession", sessionIndexes[index].get(key), session)).every(matchesHistory);
+    if (!valid) conflicts.push("CashSession: cierre de caja concurrente con movimientos");
   }
   if (conflicts.length) throw new AppError("REPLICA_CONFLICT", `Hay ${conflicts.length} conflictos de sincronización. Revisa: ${conflicts.slice(0,5).join("; ")}. Se conservaron ambos registros.`, 409, { count: conflicts.length });
   validateUnique(result);

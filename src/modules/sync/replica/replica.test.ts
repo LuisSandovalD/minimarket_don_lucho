@@ -115,6 +115,51 @@ describe("Conciliación de tablas comerciales",()=>{
     r.CashSession.push(row("CashSession",{id:"web-session",status:"OPEN",cashRegisterId:"register",userId:"u"}));
     expect(()=>mergeSnapshots(null,l,r)).toThrow(/dos cajas abiertas/);
   });
+  it("concilia movimientos simultáneos de una caja abierta sin duplicar el historial",()=>{
+    const b=empty();
+    b.CashSession.push(row("CashSession",{id:"session",status:"OPEN",openingAmount:"20.00"}));
+    b.CashMovement.push(row("CashMovement",{id:"old",cashSessionId:"session",type:"DEPOSIT",paymentMethod:"CASH",amount:"5.00"}));
+    const l=clone(b),r=clone(b);
+    l.CashMovement.push(row("CashMovement",{id:"local",cashSessionId:"session",type:"SALE",paymentMethod:"CASH",amount:"12.50"}));
+    r.CashMovement.push(row("CashMovement",{id:"cloud",cashSessionId:"session",type:"EXPENSE",paymentMethod:"CASH",amount:"-3.25"}));
+    const merged=mergeSnapshots(b,l,r);
+    expect(merged.CashMovement.map(m=>m.id).sort()).toEqual(["cloud","local","old"]);
+    expect(new Prisma.Decimal(String(merged.CashSession[0].openingAmount)).plus(merged.CashMovement.reduce((sum,m)=>sum.plus(String(m.amount)),new Prisma.Decimal(0))).toFixed(2)).toBe("34.25");
+    expect(revision(mergeSnapshots(b,merged,r))).toBe(revision(merged));
+    expect(revision(mergeSnapshots(null,l,r))).toBe(revision(merged));
+    expect(revision(mergeSnapshots(merged,merged,merged))).toBe(revision(merged));
+  });
+  it("rechaza editar o borrar movimientos ya conciliados y cantidades divergentes con igual ID",()=>{
+    const b=empty();
+    b.CashSession.push(row("CashSession",{id:"session",status:"OPEN"}));
+    b.CashMovement.push(row("CashMovement",{id:"old",cashSessionId:"session",amount:"10.00"}));
+    const l=clone(b),r=clone(b);
+    l.CashMovement[0].amount="100.00";
+    expect(()=>mergeSnapshots(b,l,r)).toThrow(/historial modificado/);
+    l.CashMovement=[];
+    expect(()=>mergeSnapshots(b,l,r)).toThrow(/historial modificado/);
+    const a=clone(b),c=clone(b);
+    a.CashMovement.push(row("CashMovement",{id:"new",cashSessionId:"session",amount:"1.00"}));
+    c.CashMovement.push(row("CashMovement",{id:"new",cashSessionId:"session",amount:"2.00"}));
+    expect(()=>mergeSnapshots(b,a,c)).toThrow(/CashMovement/);
+  });
+  it("acepta cerrar una caja si el otro nodo ya comparte todos sus movimientos",()=>{
+    const b=empty();b.CashSession.push(row("CashSession",{id:"session",status:"OPEN"}));
+    const l=clone(b),r=clone(b);
+    const movement=row("CashMovement",{id:"payment",cashSessionId:"session"});
+    l.CashMovement.push(movement);r.CashMovement.push(movement);
+    l.CashSession[0].status="CLOSED";
+    expect(mergeSnapshots(b,l,r).CashSession[0].status).toBe("CLOSED");
+    r.CashMovement.push(row("CashMovement",{id:"late",cashSessionId:"session"}));
+    expect(()=>mergeSnapshots(b,l,r)).toThrow(/cierre de caja concurrente/);
+    expect(()=>mergeSnapshots(null,l,{...r,CashSession:l.CashSession})).toThrow(/cierre de caja concurrente/);
+  });
+  it("no altera el historial de una caja previamente cerrada",()=>{
+    const b=empty();b.CashSession.push(row("CashSession",{id:"session",status:"CLOSED"}));
+    const l=clone(b),r=clone(b);
+    r.CashMovement.push(row("CashMovement",{id:"late",cashSessionId:"session"}));
+    expect(()=>mergeSnapshots(b,l,r)).toThrow(/cierre de caja concurrente/);
+  });
   it("no permite cerrar caja mientras el otro nodo agrega movimientos",()=>{
     const b=empty();b.CashSession.push(row("CashSession",{id:"session",status:"OPEN"}));
     const l=clone(b),r=clone(b);l.CashSession[0].status="CLOSED";

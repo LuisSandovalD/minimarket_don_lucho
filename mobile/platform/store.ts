@@ -1,5 +1,5 @@
 import { Capacitor } from "@capacitor/core";
-import { CapacitorSQLite } from "@capacitor-community/sqlite";
+import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 import { Preferences } from "@capacitor/preferences";
 import type { MobileSession, StoredRow, SyncState } from "../types";
 
@@ -9,6 +9,7 @@ const SERVER_KEY = "mobile-server-v1";
 const DEVICE_KEY = "mobile-device-v1";
 const SYNC_KEY = "mobile-sync-v1";
 let ready: Promise<void> | undefined;
+const sqlite = new SQLiteConnection(CapacitorSQLite);
 
 function webRows(table: string): StoredRow[] {
   try { return JSON.parse(localStorage.getItem(`mdl:${table}`) ?? "[]") as StoredRow[]; }
@@ -16,8 +17,9 @@ function webRows(table: string): StoredRow[] {
 }
 
 async function initializeNative() {
-  const connection = await CapacitorSQLite.isConnection({ database: DATABASE, readonly: false });
-  if (!connection.result) await CapacitorSQLite.createConnection({ database: DATABASE, encrypted: false, mode: "no-encryption", version: 1, readonly: false });
+  await sqlite.checkConnectionsConsistency();
+  const connection = await sqlite.isConnection(DATABASE, false);
+  if (!connection.result) await sqlite.createConnection(DATABASE, false, "no-encryption", 1, false);
   const opened = await CapacitorSQLite.isDBOpen({ database: DATABASE, readonly: false });
   if (!opened.result) await CapacitorSQLite.open({ database: DATABASE, readonly: false });
   await CapacitorSQLite.execute({

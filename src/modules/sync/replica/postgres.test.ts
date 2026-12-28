@@ -71,6 +71,17 @@ describe.skipIf(!enabled)("Réplica real en dos esquemas PostgreSQL aislados",()
     await b.$transaction(async tx=>applySnapshot(tx,await capture(tx),again.snapshot),{timeout:40000});
     expect(await b.sale.count()).toBe(1);
     expect(await b.inventoryMovement.count()).toBe(1);
+    const cashBase=(await captureDb(a)).snapshot;
+    await a.cashMovement.create({data:{cashSessionId:session.id,userId:x.user.id,type:"DEPOSIT",paymentMethod:"CASH",amount:"12.50"}});
+    await b.cashMovement.create({data:{cashSessionId:session.id,userId:y.user.id,type:"WITHDRAWAL",paymentMethod:"CASH",amount:"-3.25"}});
+    const cashMerged=mergeSnapshots(cashBase,(await captureDb(a)).snapshot,(await captureDb(b)).snapshot);
+    for(const client of [a,b]){
+      await client.$transaction(async tx=>applySnapshot(tx,await capture(tx),cashMerged),{isolationLevel:"Serializable",timeout:40000});
+      const movements=await client.cashMovement.aggregate({where:{cashSessionId:session.id,paymentMethod:"CASH"},_sum:{amount:true},_count:true});
+      expect(movements._count).toBe(2);
+      expect(movements._sum.amount?.toString()).toBe("9.25");
+      expect(revision((await captureDb(client)).snapshot)).toBe(revision(cashMerged));
+    }
     const base=(await captureDb(a)).snapshot;
     await a.product.update({where:{id:p.id},data:{stock:8}});
     await b.product.update({where:{id:p.id},data:{stock:8}});

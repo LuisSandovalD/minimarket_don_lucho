@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,dialog,session,safeStorage,Menu,protocol,ipcMain}=require('electron');
+const {app,BrowserWindow,dialog,session,safeStorage,Menu,protocol,ipcMain,nativeTheme}=require('electron');
 const fs=require('node:fs/promises');
 const fss=require('node:fs');
 const path=require('node:path');
@@ -12,6 +12,7 @@ const {secret,digest,localUrl,rendererUrl,headersFor}=require('./security.cjs');
 const {createConfigStore,newPendingConfig,finishSetup,ownerOf}=require('./local-config.cjs');
 const {createUpdater}=require('./updater.cjs');
 const {createSync}=require('./sync.cjs');
+const {createThemeStore}=require('./theme.cjs');
 const {openSetup}=require('./setup-window.cjs');
 const {createWindowsCrypto}=require('./windows-crypto.cjs');
 const {runLocal,sanitize}=require('./process-runner.cjs');
@@ -209,8 +210,19 @@ else{
     const preferences={session:ses,preload:path.join(__dirname,'app-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,devTools:false};
     const guard=wc=>{wc.on('will-navigate',(event,url)=>{if(!rendererUrl(url,origin))event.preventDefault();});wc.on('will-redirect',(event,url)=>{if(!rendererUrl(url,origin))event.preventDefault();});wc.setWindowOpenHandler(({url})=>rendererUrl(url,origin)?{action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,webPreferences:preferences}}:{action:'deny'});wc.on('did-create-window',child=>guard(child.webContents));};
     Menu.setApplicationMenu(null);
+    // Keep Chromium's prefers-color-scheme tied to Windows, even when the
+    // renderer chooses a manual theme through next-themes.
+    nativeTheme.themeSource='system';
+    const themeStore=createThemeStore(base);
+    const trustedThemeSender=e=>e.sender===win?.webContents&&e.senderFrame?.parent===null&&localUrl(e.senderFrame.url,origin);
+    ipcMain.on('mdl:theme:get',e=>{e.returnValue=trustedThemeSender(e)?themeStore.load():null;});
+    ipcMain.handle('mdl:theme:load',e=>trustedThemeSender(e)?themeStore.load():null);
+    ipcMain.handle('mdl:theme:save',(e,theme)=>trustedThemeSender(e)&&themeStore.save(theme));
     win=new BrowserWindow({title:testProfile?'Minimarket Don Lucho · PRUEBAS':'Minimarket Don Lucho',icon:path.join(__dirname,'icon.ico'),width:1440,height:900,minWidth:1000,minHeight:650,show:false,autoHideMenuBar:true,backgroundColor:'#111827',webPreferences:preferences});
     guard(win.webContents);win.once('ready-to-show',()=>{if(!smoke){win.maximize();win.show();}});
+    // Simulate Windows dark mode on first smoke launch, and Windows light
+    // mode on reopen to check that a manual dark selection persists.
+    if(smoke)nativeTheme.themeSource=reopening?'light':'dark';
     await win.loadURL(origin+'/login');started=true;
     ipcMain.handle('mdl:app:version',e=>e.sender===win.webContents&&e.senderFrame?.url?.startsWith(origin+'/')?app.getVersion():null);
     updater=createUpdater({getWindow:()=>win,onInstall:()=>{pendingUpdateInstall=true;app.quit();},allowedOrigin:origin,mark});
@@ -228,6 +240,18 @@ else{
       const deadline=Date.now()+45000;
       while(Date.now()<deadline && !win.webContents.getURL().startsWith(origin+'/dashboard'))await new Promise(resolve=>setTimeout(resolve,250));
       if(!win.webContents.getURL().startsWith(origin+'/dashboard'))throw Error('El administrador de prueba no pudo iniciar sesión.');
+      const expectedTheme=reopening?'dark':'system';
+      const themeDeadline=Date.now()+10000;
+      let appliedTheme=false;
+      while(Date.now()<themeDeadline){
+        appliedTheme=await win.webContents.executeJavaScript(`localStorage.getItem('theme')===${JSON.stringify(expectedTheme)} && document.documentElement.classList.contains('dark')`);
+        if(appliedTheme)break;
+        await new Promise(resolve=>setTimeout(resolve,200));
+      }
+      if(!appliedTheme)throw Error('El tema del sistema o la preferencia guardada no se aplicó.');
+      if(!reopening && !await win.webContents.executeJavaScript("window.mdlDesktop.theme.save('dark')"))throw Error('No se guardó la preferencia de tema.');
+      nativeTheme.themeSource='system';
+      mark('Tema de prueba: comprobado');
       mark('Administrador de prueba: sesión comprobada');
       setImmediate(()=>app.quit());
     }

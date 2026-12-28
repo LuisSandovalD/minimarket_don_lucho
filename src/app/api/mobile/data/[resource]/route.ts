@@ -41,7 +41,7 @@ export async function GET(request: Request, context: { params: Promise<{ resourc
         break;
       case "cash":
         items = actor.permissions.includes("cash.view")
-          ? await db.cashSession.findMany({ orderBy: [{ id: "asc" }], skip, take: PAGE_SIZE, include: { register: { select: { id: true, name: true } } } }) : [];
+          ? await db.cashSession.findMany({ orderBy: [{ id: "asc" }], skip, take: PAGE_SIZE, include: { cashRegister: { select: { id: true, name: true } } } }) : [];
         break;
       case "credits":
         items = actor.permissions.includes("credits.view")
